@@ -379,13 +379,15 @@ class GuiBackend:
         return task.as_dict()
 
     async def _worker_loop(self) -> None:
-        """串行消费任务队列；暂停时阻塞在 resume_event，任务进入 processing 后不再允许取消。"""
+        """串行消费任务队列；暂停期间不处理任务，任务进入 processing 后不再允许取消。"""
 
         while True:
-            # 队列暂停时在此阻塞，直到恢复后才继续拉取新任务。
-            await self.resume_event.wait()
             task_id = await self.task_queue.get()
             try:
+                # 在取到任务之后、处理之前再校验暂停状态：若已暂停则在此阻塞，
+                # 确保暂停期间不会处理任务。若把校验放在 get() 之前，worker 可能
+                # 先通过校验再阻塞在空队列上，此时暂停并加入任务会被直接消费（竞态）。
+                await self.resume_event.wait()
                 task = self.tasks.get(task_id)
                 if task and task.state != "cancelled":
                     await self._process_task(task)
