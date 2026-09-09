@@ -251,6 +251,16 @@
     const queueEmpty = document.getElementById("queueEmpty");
     const fileDownloadList = document.getElementById("fileDownloadList");
     let currentQueueFilter = "all";
+    let queuePaused = false;
+    // 列表渲染上限：任务极多时只渲染最近 N 个节点，避免 DOM 过大导致界面卡顿；
+    // 统计指标仍基于全量任务计算，保证数字准确。
+    const RENDER_LIMIT = 500;
+    let lastQueueTasks = [];
+    let lastTaskCounts = null;
+    // 队列分页状态：当前页、总页数、总任务数（均来自后端快照）。
+    let queuePage = 0;
+    let queueTotalPages = 1;
+    let queueTotal = 0;
 
     const listScrollStates = new WeakMap();
 
@@ -324,19 +334,31 @@
     }
 
     function refreshQueue() {
-        // 根据后端快照生成的 DOM 统计各状态数量，并更新筛选结果为空时的提示。
-        const items = [...queueList.querySelectorAll(".queue-item")];
-        const counts = items.reduce((result, item) => {
-            result[item.dataset.state] += 1;
-            item.hidden = !matchesQueueFilter(item.dataset.state);
-            return result;
-        }, {
+        // 指标优先用后端基于全量任务的统计（不受渲染上限影响），
+        // 后端未提供时才退化为按已缓存任务列表统计。
+        const counts = {
                                         processing: 0,
                                         pending: 0,
                                         success: 0,
                                         failed: 0,
                                         skipped: 0,
-                                    });
+                                    };
+        if (lastTaskCounts) {
+            for (const key of Object.keys(counts)) {
+                counts[key] = Number(lastTaskCounts[key]) || 0;
+            }
+        } else {
+            for (const task of lastQueueTasks) {
+                if (Object.prototype.hasOwnProperty.call(counts, task.state)) {
+                    counts[task.state] += 1;
+                }
+            }
+        }
+        // 对已渲染的节点应用筛选（列表已有渲染上限，此处遍历开销可控）。
+        const items = [...queueList.querySelectorAll(".queue-item")];
+        items.forEach((item) => {
+            item.hidden = !matchesQueueFilter(item.dataset.state);
+        });
         const processing = counts.processing;
         const pending = counts.pending;
         const success = counts.success;
@@ -354,6 +376,17 @@
         );
         queueList.hidden = visible === 0;
         queueEmpty.hidden = visible !== 0;
+    }
+
+    function updatePauseButton(paused) {
+        // 根据后端暂停状态切换按钮图标与文案，保持与队列实际状态一致。
+        queuePaused = Boolean(paused);
+        const icon = document.getElementById("pauseQueueIcon");
+        const label = document.getElementById("pauseQueueLabel");
+        if (!icon || !label) return;
+        const use = icon.querySelector("use");
+        if (use) use.setAttribute("href", queuePaused ? "#play" : "#pause");
+        label.textContent = translateText(queuePaused ? "queue.resume" : "queue.pause");
     }
 
     document.getElementById("queueFilters").addEventListener("click", (event) => {
@@ -861,6 +894,14 @@
         state.className = `status-text ${statusClass(task.state)}`;
         state.textContent = translateText(statusLabels[task.state]);
         stateLine.append(state);
+        // 失败时附加具体原因（如链接失效），帮助用户定位问题。
+        if (task.state === "failed" && task.error) {
+            const err = document.createElement("span");
+            err.className = "queue-error-hint";
+            err.textContent = task.error;
+            err.title = task.error;
+            stateLine.append(err);
+        }
         detail.append(link, stateLine);
         item.append(symbol, detail);
         if (task.state === "pending") {
@@ -882,6 +923,7 @@
                                              task.display_text,
                                              task.url,
                                              task.state,
+                                             task.error || "",
                                          ]);
         if (item.dataset.renderKey === renderKey) return;
         item.dataset.renderKey = renderKey;
@@ -997,15 +1039,56 @@
         if (count) count.textContent = `${files.length} ${translateText("unit.file")}`;
     }
 
-    function renderNativeTaskLists(tasks, files) {
+    function updateCookieCountHint(count) {
+        // 重载 Cookie 后在按钮旁显示当前生效的 Cookie 数量。
+        const hint = document.getElementById("cookieCountHint");
+        if (!hint) return;
+        if (count === null || count === undefined) {
+            hint.textContent = "";
+            return;
+        }
+        hint.textContent = translateText("settings.cookie_count_hint").replace("{count}", String(count));
+    }
+
+    function renderQueuePagination() {
+        // 渲染队列分页控件：仅当多于 1 页时显示，并在边界禁用对应按钮。
+        const pagination = document.getElementById("queuePagination");
+        if (!pagination) return;
+        const info = document.getElementById("queuePageInfo");
+        const prev = document.getElementById("queuePrevPage");
+        const next = document.getElementById("queueNextPage");
+        if (queueTotalPages <= 1) {
+            pagination.hidden = true;
+            return;
+        }
+        pagination.hidden = false;
+        info.textContent = translateText("queue.page_indicator")
+            .replace("{page}", String(queuePage + 1))
+            .replace("{total}", String(queueTotalPages))
+            .replace("{count}", String(queueTotal));
+        prev.disabled = queuePage <= 0;
+        next.disabled = queuePage >= queueTotalPages - 1;
+    }
+
+    function renderNativeTaskLists(tasks, files, taskCounts, pageInfo) {
         // 使用一次状态快照同时刷新主队列、监听队列及两个文件下载区域。
         const visibleTasks = tasks.filter((task) => task.state !== "cancelled").reverse();
+        // 缓存全量任务统计供指标使用（后端基于全量任务计算，不受渲染上限影响）。
+        lastQueueTasks = visibleTasks;
+        lastTaskCounts = taskCounts || null;
+        // 更新分页状态并刷新分页控件。
+        if (pageInfo) {
+            queuePage = Number(pageInfo.page) || 0;
+            queueTotalPages = Number(pageInfo.totalPages) || 1;
+            queueTotal = Number(pageInfo.total) || 0;
+        }
+        renderQueuePagination();
         const queueShouldStickToTop = followsTop(queueList);
         const monitorShouldStickToTop = followsTop(monitorEvents);
         preserveTopScroll(queueList, queueShouldStickToTop, () => {
             syncKeyedList(
                 queueList,
-                visibleTasks,
+                visibleTasks.slice(0, RENDER_LIMIT),
                 (task) => task.task_id,
                 createNativeQueueItem,
                 updateNativeQueueItem,
@@ -1015,10 +1098,11 @@
         const dashboardTasks = document.getElementById("dashboardTasks");
         const dashboardShouldStickToTop = followsTop(dashboardTasks);
         preserveTopScroll(dashboardTasks, dashboardShouldStickToTop, () => {
-            if (visibleTasks.length) {
+            const recentTasks = visibleTasks.slice(0, RENDER_LIMIT);
+            if (recentTasks.length) {
                 syncKeyedList(
                     dashboardTasks,
-                    visibleTasks,
+                    recentTasks,
                     (task) => task.task_id,
                     createNativeCompactTask,
                     updateNativeCompactTask,
@@ -1036,7 +1120,7 @@
         preserveTopScroll(monitorEvents, monitorShouldStickToTop, () => {
             syncKeyedList(
                 monitorEvents,
-                monitorTasks,
+                monitorTasks.slice(0, RENDER_LIMIT),
                 (task) => task.task_id,
                 createNativeQueueItem,
                 updateNativeQueueItem,
@@ -1092,6 +1176,8 @@
         document.getElementById("settingsTimeout").value = String(settings.timeout);
         document.getElementById("settingsMaxRetry").value = String(settings.max_retry);
         document.getElementById("settingsChunkSize").value = String(settings.chunk);
+        document.getElementById("settingsFileDelay").value = String(settings.file_delay ?? 5);
+        document.getElementById("settingsNoteInterval").value = String(settings.note_interval ?? 8);
         document.getElementById("settingsLanguage").value = settings.language;
         document.getElementById("settingsScriptServer").checked = Boolean(settings.script_server);
         document.getElementById("settingsProxyDownload").checked = Boolean(settings.proxy_download);
@@ -1143,6 +1229,8 @@
             timeout: Number(document.getElementById("settingsTimeout").value || 10),
             max_retry: Number(document.getElementById("settingsMaxRetry").value || 5),
             chunk: chunkSize,
+            file_delay: Math.max(0, Number(document.getElementById("settingsFileDelay").value || 0)),
+            note_interval: Math.max(0, Number(document.getElementById("settingsNoteInterval").value || 0)),
             language: document.getElementById("settingsLanguage").value,
             script_server: document.getElementById("settingsScriptServer").checked,
             proxy_download: document.getElementById("settingsProxyDownload").checked,
@@ -1185,7 +1273,12 @@
 
     function applyNativeState(state) {
         // 应用一次完整状态快照；仅在 revision 变化时重新查询下载记录数据库。
-        renderNativeTaskLists(state.tasks, state.files);
+        renderNativeTaskLists(state.tasks, state.files, state.task_counts, {
+            page: state.queue_page,
+            totalPages: state.queue_total_pages,
+            total: state.queue_total,
+        });
+        updatePauseButton(state.paused);
         const enabled = Boolean(state.history_enabled);
         const revision = Number(state.history_revision);
         const shouldRefreshHistory = enabled && (lastHistoryRevision !== revision || !historyEnabled);
@@ -1317,11 +1410,42 @@
                 renderNativeHistoryPage(result);
                 showToast(formatTranslated("history.deleted_selected", [ids.length]));
             });
+        } else if (id === "togglePauseQueue") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void runNativeAction(async () => {
+                if (queuePaused) {
+                    await nativeApi.resume_queue();
+                } else {
+                    await nativeApi.pause_queue();
+                }
+            });
         } else if (id === "clearFinished") {
             event.preventDefault();
             event.stopImmediatePropagation();
             void runNativeAction(async () => {
                 await nativeApi.clear_finished();
+            });
+        } else if (id === "clearPending") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void runNativeAction(async () => {
+                await nativeApi.clear_pending();
+            });
+        } else if (id === "queuePrevPage" || id === "queueNextPage") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const target = id === "queuePrevPage" ? queuePage - 1 : queuePage + 1;
+            if (target < 0 || target > queueTotalPages - 1) return;
+            void runNativeAction(async () => {
+                await nativeApi.set_queue_page(target);
+            });
+        } else if (id === "reloadCookies") {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            void runNativeAction(async () => {
+                const count = await nativeApi.reload_cookies();
+                updateCookieCountHint(count);
             });
         } else if (id === "openDownloadFolder") {
             event.preventDefault();

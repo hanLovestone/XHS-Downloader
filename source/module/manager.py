@@ -1,6 +1,7 @@
 from http.cookies import SimpleCookie
 from os import utime
 from pathlib import Path
+from random import uniform
 from re import compile, sub
 from shutil import move, rmtree
 from typing import TYPE_CHECKING, get_args
@@ -13,6 +14,7 @@ from source.expansion import remove_empty_directories
 from ..translation import _
 from .static import HEADERS, IMPERSONATE, WARNING
 from .tools import get_site_referer, logging
+from .logger import setup_logger, get_logger
 
 if TYPE_CHECKING:
     from ..expansion import Cleaner
@@ -58,6 +60,10 @@ class Manager:
         proxy_download: bool,
         timeout: int,
         retry: int,
+        file_delay: int,
+        note_interval: int,
+        batch_size: int,
+        batch_rest: int,
         record_data: bool,
         image_format: str,
         image_download: bool,
@@ -83,6 +89,10 @@ class Manager:
         self.blank_headers = HEADERS.copy()
         self.impersonate = self.__check_impersonate(impersonate)
         self.retry = self.__check_integer(retry, 5, 0)
+        self.file_delay = self.__check_integer(file_delay, 5, 0)
+        self.note_interval = self.__check_integer(note_interval, 8, 0)
+        self.batch_size = self.__check_integer(batch_size, 10, 0)
+        self.batch_rest = self.__check_integer(batch_rest, 60, 0)
         self.chunk = self.__check_integer(chunk, 2 * 1024 * 1024, 1024 * 1024)
         self.name_format = self.__check_name_format(name_format)
         self.record_data = self.check_bool(record_data, False)
@@ -94,9 +104,18 @@ class Manager:
         self.proxy_download = self.check_bool(proxy_download, False)
         self.proxy = self.__check_proxy(proxy)
         self.print_proxy_tip()
+        # 支持多个 Cookie：按换行分隔解析成列表，请求时严格轮流选用，失败时切换到下一个。
+        self.cookies = self.__parse_cookies(cookie)
+        self.cookie = self.cookies[0] if self.cookies else ""
+        # 轮流指针：指向下一次要使用的 Cookie 下标。
+        self._cookie_index = 0
+        # 单 Cookie 保持原有烘焙行为；多 Cookie 时不烘焙，改为每次请求通过 header 精确指定。
+        jar_cookies = (
+            self.cookie_str_to_dict(self.cookie) if len(self.cookies) <= 1 else {}
+        )
         self.request_client = AsyncSession(
             headers=self.blank_headers,
-            cookies=self.cookie_str_to_dict(cookie),
+            cookies=jar_cookies,
             timeout=self.timeout,
             verify=False,
             allow_redirects=True,
@@ -119,6 +138,8 @@ class Manager:
         self.script_server = self.check_bool(script_server, False)
         self.note_format = self.__check_note_format(note_format)
         self.create_folder()
+        # 初始化日志
+        self.logger = setup_logger(self.root / "Logs")
 
     def __check_path(self, path: str) -> Path:
         if not path:
@@ -322,3 +343,51 @@ class Manager:
         cookie = SimpleCookie()
         cookie.load(cookie_str)
         return {key: morsel.value for key, morsel in cookie.items()}
+
+    @staticmethod
+    def __parse_cookies(cookie_str: str) -> list[str]:
+        """把配置中的 Cookie 文本按换行拆分为多个有效 Cookie。"""
+
+        if not cookie_str:
+            return []
+        return [part.strip() for part in cookie_str.splitlines() if part.strip()]
+
+    def pick_cookie(self, exclude: str | None = None) -> str:
+        """严格轮流（round-robin）取下一个 Cookie；若正好是上次失败的 exclude，则再跳一个。"""
+
+        if not self.cookies:
+            return ""
+        if len(self.cookies) == 1:
+            return self.cookies[0]
+        count = len(self.cookies)
+        selected = self.cookies[self._cookie_index % count]
+        self._cookie_index = (self._cookie_index + 1) % count
+        # 如果选中的正好是上次失败的 Cookie，跳过一个改用下一个。
+        if exclude is not None and selected == exclude:
+            selected = self.cookies[self._cookie_index % count]
+            self._cookie_index = (self._cookie_index + 1) % count
+        return selected
+
+    @property
+    def cookie_count(self) -> int:
+        return len(self.cookies)
+
+    def reload_cookies(self, cookie_str: str) -> int:
+        """热重载 Cookie：重新解析配置文本并重置轮流指针，无需重启。
+
+        请求层每次都会通过 pick_cookie() + 请求头指定 Cookie，不依赖会话 cookie jar，
+        因此只需更新 Cookie 列表即可立即生效。返回重载后的 Cookie 数量。
+        """
+
+        self.cookies = self.__parse_cookies(cookie_str)
+        self.cookie = self.cookies[0] if self.cookies else ""
+        self._cookie_index = 0
+        return len(self.cookies)
+
+    @staticmethod
+    def jittered_delay(base: float) -> float:
+        """在基础间隔上叠加 1~3 秒随机值，让请求节奏更不规律以降低风控风险。"""
+
+        if base <= 0:
+            return 0.0
+        return base + uniform(1, 3)

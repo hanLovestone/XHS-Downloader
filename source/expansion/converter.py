@@ -1,3 +1,4 @@
+import logging
 from re import compile
 from typing import Union
 
@@ -5,6 +6,9 @@ from lxml.etree import HTML
 from yaml import safe_load
 
 __all__ = ["Converter"]
+
+# 使用标准 logging，避免循环导入
+_logger = logging.getLogger("xhs_downloader")
 
 
 class Converter:
@@ -22,8 +26,37 @@ class Converter:
         "noteData",
     )
 
+    def __init__(self):
+        # 最近一次 run() 的失败原因码，供上层给出更精确的提示。
+        # ""=未失败；"link_invalid"=页面能打开但拿不到作品数据（多为 xsec_token 失效或作品已删除）；
+        # "empty_page"=页面内容为空（多为网络/请求异常）。
+        self.failure_reason = ""
+
     def run(self, content: str) -> dict:
-        return self._filter_object(self._convert_object(self._extract_object(content)))
+        self.failure_reason = ""
+        if not content:
+            self.failure_reason = "empty_page"
+            _logger.warning("[Converter] 页面内容为空")
+            return {}
+        
+        # 检查是否包含 __INITIAL_STATE__
+        if "window.__INITIAL_STATE__" not in content:
+            self.failure_reason = "link_invalid"
+            _logger.warning(f"[Converter] 页面不包含 __INITIAL_STATE__ | 页面长度: {len(content)}")
+            # 记录页面标题或前200字符，帮助诊断
+            if "<title>" in content:
+                import re
+                title_match = re.search(r"<title>(.*?)</title>", content, re.IGNORECASE)
+                if title_match:
+                    _logger.warning(f"[Converter] 页面标题: {title_match.group(1)}")
+            _logger.debug(f"[Converter] 页面前200字符: {content[:200]}")
+            return {}
+        
+        result = self._filter_object(self._convert_object(self._extract_object(content)))
+        if not result:
+            self.failure_reason = "link_invalid"
+            _logger.warning(f"[Converter] 提取 __INITIAL_STATE__ 后数据为空 | 页面长度: {len(content)}")
+        return result
 
     def _extract_object(self, html: str) -> str:
         if not html:
@@ -40,11 +73,44 @@ class Converter:
 
     @classmethod
     def _filter_object(cls, data: dict) -> dict:
-        return (
+        if not data:
+            _logger.warning("[Converter] __INITIAL_STATE__ 解析后为空")
+            return {}
+        
+        # 记录顶层 keys，帮助诊断
+        _logger.debug(f"[Converter] __INITIAL_STATE__ 顶层keys: {list(data.keys())[:20]}")
+        
+        result = (
             cls.deep_get(data, cls.PHONE_KEYS_LINK)
             or cls.deep_get(data, cls.PC_KEYS_LINK)
             or {}
         )
+        
+        if not result:
+            # 尝试查找可能的 note 相关数据
+            _logger.warning(f"[Converter] 无法通过标准路径提取作品数据")
+            _logger.warning(f"[Converter] PHONE_KEYS_LINK={cls.PHONE_KEYS_LINK} 提取失败")
+            _logger.warning(f"[Converter] PC_KEYS_LINK={cls.PC_KEYS_LINK} 提取失败")
+            # 检查是否有 note 相关的 key
+            for key in data.keys():
+                if 'note' in key.lower():
+                    _logger.warning(f"[Converter] 发现可能的note相关key: {key}")
+                    # 深入查看 note key 的结构
+                    note_data = data.get(key)
+                    if isinstance(note_data, dict):
+                        _logger.warning(f"[Converter] '{key}' 的子keys: {list(note_data.keys())[:15]}")
+                        # 尝试查找 noteDetailMap
+                        if 'noteDetailMap' in note_data:
+                            ndm = note_data['noteDetailMap']
+                            _logger.warning(f"[Converter] noteDetailMap 类型: {type(ndm).__name__}, 长度: {len(ndm) if hasattr(ndm, '__len__') else 'N/A'}")
+                            if isinstance(ndm, dict) and ndm:
+                                first_key = list(ndm.keys())[0]
+                                _logger.warning(f"[Converter] noteDetailMap 第一个key: {first_key}")
+                                first_val = ndm[first_key]
+                                if isinstance(first_val, dict):
+                                    _logger.warning(f"[Converter] noteDetailMap[{first_key}] 的子keys: {list(first_val.keys())[:10]}")
+        
+        return result
 
     @classmethod
     def deep_get(cls, data: dict, keys: list | tuple, default=None):

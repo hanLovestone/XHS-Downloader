@@ -2837,3 +2837,44 @@ dialog.modal::backdrop {
         min-width: 0;
     }
 }
+
+/* ===== 自定义功能样式（分页 / 重载Cookie / 失败提示）===== */
+.queue-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding-top: 10px;
+}
+
+.queue-page-info {
+    font-size: 13px;
+    opacity: 0.8;
+    white-space: nowrap;
+}
+
+.queue-pagination #queuePrevPage svg {
+    transform: rotate(180deg);
+}
+
+.cookie-reload-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}
+
+.cookie-count-hint {
+    font-size: 13px;
+    opacity: 0.75;
+    white-space: nowrap;
+}
+
+.queue-error-hint {
+    color: var(--red, #d33);
+    font-size: 12px;
+    opacity: 0.85;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}

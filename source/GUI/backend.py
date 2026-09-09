@@ -19,6 +19,16 @@ from webbrowser import open as open_browser
 import webview
 from pyperclip import copy, paste
 
+# 远程接收链接服务所需的依赖；缺失时仅禁用该功能，不影响主程序。
+try:
+    import uvicorn
+    from fastapi import FastAPI, Request
+    from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+
+    REMOTE_RECEIVE_AVAILABLE = True
+except ImportError:
+    REMOTE_RECEIVE_AVAILABLE = False
+
 from ..application import XHS
 from ..module import (
     LICENCE,
@@ -130,6 +140,8 @@ class TaskState:
     script_data: dict[str, Any] | None = None
     index: list | tuple | None = None
     display_text: str | None = None
+    # 失败原因描述（仅失败时有值），用于在界面展示更精确的提示。
+    error: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         """转换为可通过 PyWebView 序列化给 JavaScript 的普通字典。"""
@@ -140,6 +152,7 @@ class TaskState:
             "display_text": self.display_text or self.url,
             "source": self.source,
             "state": self.state,
+            "error": self.error,
         }
 
 
@@ -167,6 +180,9 @@ class GuiLogSink:
 class GuiBackend:
     """维护一个下载器实例和一个长期运行的 asyncio 事件循环。"""
 
+    # 状态快照中返回给前端渲染的任务数量上限，任务极多时避免序列化开销过大。
+    SNAPSHOT_TASK_LIMIT = 500
+
     def __init__(self) -> None:
         self.loop: asyncio.AbstractEventLoop | None = None
         self.thread: Thread | None = None
@@ -179,9 +195,16 @@ class GuiBackend:
         self.task_queue: asyncio.Queue[str] | None = None
         self.worker: asyncio.Task | None = None
         self.monitor_task: asyncio.Task | None = None
+        # 远程接收链接的 HTTP 服务（uvicorn.Server），未启动时为 None。
+        self.remote_server: Any = None
+        # 队列暂停开关；事件被置位时表示“允许继续”，worker 消费前会先等待它。
+        self.resume_event: asyncio.Event | None = None
+        self.paused = False
         self.tasks: dict[str, TaskState] = {}
         self.files: dict[str, dict[str, Any]] = {}
         self.history_revision = 0
+        # 队列列表当前展示的页码（0 为最新一页），用于分页浏览大量任务。
+        self.queue_page = 0
         self.logs: deque[dict[str, str]] = deque(maxlen=300)
         self.monitor: dict[str, Any] = {
             "active": False,
@@ -241,8 +264,139 @@ class GuiBackend:
         if self.xhs:
             return
         self.task_queue = asyncio.Queue()
+        # 默认置位（不暂停）；暂停时调用 clear()，恢复时调用 set()。
+        self.resume_event = asyncio.Event()
+        self.resume_event.set()
         await self._create_xhs()
         self.worker = asyncio.create_task(self._worker_loop())
+        await self._start_remote_server()
+
+    async def _start_remote_server(self) -> None:
+        """在当前事件循环里启动远程接收链接的 HTTP 服务。
+
+        手机/其他设备可通过 HTTP 把小红书链接推送到下载队列；
+        端口由设置项 remote_port 控制，设为 0 则不启用。
+        """
+
+        if not REMOTE_RECEIVE_AVAILABLE:
+            self.add_log(_("缺少 fastapi/uvicorn，远程接收链接功能不可用"), "warning")
+            return
+        port = int(self.settings.get("remote_port", 5560) or 0)
+        if port <= 0:
+            return
+        try:
+            app = self._build_remote_app()
+            config = uvicorn.Config(app, host="0.0.0.0", port=port, log_level="warning")
+            self.remote_server = uvicorn.Server(config)
+            asyncio.create_task(self.remote_server.serve())
+            self.add_log(_("远程接收链接服务已启动，端口 {0}").format(port), "success")
+        except Exception as error:
+            self.add_log(_("远程接收链接服务启动失败：{0}").format(error), "warning")
+
+    def _log_remote(self, msg: str) -> None:
+        """远程接收服务的调试日志：同时写入 GUI 日志和文件日志。"""
+
+        self.add_log(msg, "info")
+        try:
+            if self.xhs:
+                self.xhs.manager.logger.info(f"[远程接收] {msg}")
+        except Exception:
+            pass
+
+    @staticmethod
+    def _remote_form_html() -> str:
+        """手机端提交链接的网页表单；用 fetch 以纯文本 POST 到 /add。"""
+
+        return """<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>XHS 下载器</title>
+<style>
+ body{font-family:-apple-system,'PingFang SC',sans-serif;background:#f5f5f7;margin:0;padding:20px;}
+ .card{max-width:560px;margin:36px auto;background:#fff;border-radius:16px;padding:24px;box-shadow:0 2px 14px rgba(0,0,0,.08);}
+ h1{font-size:20px;margin:0 0 8px;}
+ p.tip{color:#6e6e73;font-size:14px;margin:0 0 14px;}
+ textarea{width:100%;height:120px;border:1px solid #d2d2d7;border-radius:10px;padding:12px;font-size:16px;box-sizing:border-box;resize:vertical;}
+ button{width:100%;padding:14px;background:#ff2442;color:#fff;border:none;border-radius:10px;font-size:17px;margin-top:12px;cursor:pointer;}
+ button:active{opacity:.85;}
+ #msg{margin-top:14px;font-size:15px;min-height:22px;}
+ .ok{color:#248a3d}.err{color:#d70015}
+</style>
+</head>
+<body>
+<div class="card">
+ <h1>📥 XHS 下载器</h1>
+ <p class="tip">粘贴小红书链接或分享文案，支持一次多条（换行分隔）。短链会自动解析。</p>
+ <textarea id="links" placeholder="在此粘贴小红书链接 / 分享文案…"></textarea>
+ <button onclick="send()">添加到下载队列</button>
+ <div id="msg"></div>
+</div>
+<script>
+async function send(){
+ var text=document.getElementById('links').value;
+ var msg=document.getElementById('msg');
+ if(!text.trim()){msg.textContent='请先粘贴链接';msg.className='err';return;}
+ msg.textContent='提交中…';msg.className='';
+ try{
+  var r=await fetch('/add',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:text});
+  var j=await r.json();
+  if(j.ok){msg.textContent='✅ 已加入 '+j.added+' 个链接';msg.className='ok';document.getElementById('links').value='';}
+  else{msg.textContent='❌ '+(j.error||'提交失败');msg.className='err';}
+ }catch(e){msg.textContent='❌ 提交失败: '+e;msg.className='err';}
+}
+</script>
+</body>
+</html>"""
+
+    def _build_remote_app(self):
+        """构建远程接收链接的 FastAPI 应用。"""
+
+        app = FastAPI(title="XHS-Downloader Remote", docs_url=None, redoc_url=None)
+
+        @app.get("/")
+        async def index(request: Request):
+            client = request.client.host if request.client else "?"
+            self._log_remote(f"收到 GET / 请求 | 来自 {client}")
+            return HTMLResponse(self._remote_form_html())
+
+        @app.get("/add")
+        async def add_get(request: Request, url: str = ""):
+            client = request.client.host if request.client else "?"
+            self._log_remote(f"收到 GET /add 请求 | 来自 {client} | 内容: {url[:100]}")
+            if not url.strip():
+                self._log_remote("GET /add 缺少 url 参数，已拒绝")
+                return JSONResponse({"ok": False, "error": "缺少 url 参数"}, status_code=400)
+            added = await self._enqueue_links(url, "remote")
+            self._log_remote(f"GET /add 处理完成 | 入队 {len(added)} 个链接")
+            return JSONResponse({"ok": bool(added), "added": len(added)})
+
+        @app.post("/add")
+        async def add_post(request: Request):
+            client = request.client.host if request.client else "?"
+            body = (await request.body()).decode("utf-8", errors="ignore")
+            self._log_remote(f"收到 POST /add 请求 | 来自 {client} | 内容: {body[:100]!r}")
+            if not body.strip():
+                self._log_remote("POST /add 请求体为空，已拒绝")
+                return JSONResponse({"ok": False, "error": "请求体为空"}, status_code=400)
+            added = await self._enqueue_links(body, "remote")
+            self._log_remote(f"POST /add 处理完成 | 入队 {len(added)} 个链接")
+            return JSONResponse({"ok": bool(added), "added": len(added)})
+
+        @app.get("/status")
+        async def status(request: Request):
+            client = request.client.host if request.client else "?"
+            self._log_remote(f"收到 GET /status 请求 | 来自 {client}")
+            counts = {"pending": 0, "processing": 0, "success": 0, "failed": 0, "skipped": 0}
+            for task in self.tasks.values():
+                if task.state in counts:
+                    counts[task.state] += 1
+            return JSONResponse({"ok": True, "paused": self.paused, "tasks": counts})
+
+        return app
 
     async def _create_xhs(self) -> None:
         """按当前配置创建 XHS 实例，并把核心日志导向 GUI。"""
@@ -274,6 +428,9 @@ class GuiBackend:
     async def _shutdown(self) -> None:
         """停止剪贴板监听和任务 worker，再关闭下载器。"""
 
+        if self.remote_server:
+            self.remote_server.should_exit = True
+            self.remote_server = None
         if self.monitor_task:
             self.monitor_task.cancel()
             with suppress(CancelledError):
@@ -373,11 +530,15 @@ class GuiBackend:
         return task.as_dict()
 
     async def _worker_loop(self) -> None:
-        """串行消费任务队列；任务进入 processing 后不再允许取消。"""
+        """串行消费任务队列；暂停期间不处理任务，任务进入 processing 后不再允许取消。"""
 
         while True:
             task_id = await self.task_queue.get()
             try:
+                # 在取到任务之后、处理之前再校验暂停状态：若已暂停则在此阻塞，
+                # 确保暂停期间不会处理任务。若把校验放在 get() 之前，worker 可能
+                # 先通过校验再阻塞在空队列上，此时暂停并加入任务会被直接消费（竞态）。
+                await self.resume_event.wait()
                 task = self.tasks.get(task_id)
                 if task and task.state != "cancelled":
                     await self._process_task(task)
@@ -421,6 +582,9 @@ class GuiBackend:
                 task.state = "skipped"
             else:
                 task.state = "failed"
+                task.error = self._describe_fail_reason(
+                    statistics.get("fail_reason", "")
+                )
             if self.xhs.manager.download_record:
                 self.history_revision += 1
         except CancelledError:
@@ -430,6 +594,16 @@ class GuiBackend:
         except Exception as error:
             task.state = "failed"
             self.add_log(str(error), "error")
+
+    @staticmethod
+    def _describe_fail_reason(reason: str) -> str:
+        """把下载器回传的失败原因码转换为界面可读的提示文案。"""
+
+        if reason == "link_invalid":
+            return _("链接已失效（xsec_token 过期或作品已删除），请重新复制链接")
+        if reason == "empty_page":
+            return _("页面内容为空，可能是网络或请求异常，可稍后重试")
+        return _("获取作品数据失败")
 
     def on_file_progress(self, event: dict[str, Any]) -> None:
         """接收下载器的实时文件事件，按“任务 ID + 文件名”更新进度。"""
@@ -469,6 +643,26 @@ class GuiBackend:
         task.state = "cancelled"
         return True
 
+    async def pause_queue(self) -> bool:
+        """暂停任务队列；正在下载的作品会继续完成，仅停止拉取新任务。"""
+
+        if not self.resume_event:
+            return False
+        self.resume_event.clear()
+        self.paused = True
+        self.add_log(_("已暂停任务队列，正在下载的作品完成后才会停止"), "info")
+        return True
+
+    async def resume_queue(self) -> bool:
+        """恢复任务队列，继续按顺序处理待下载任务。"""
+
+        if not self.resume_event:
+            return False
+        self.resume_event.set()
+        self.paused = False
+        self.add_log(_("已恢复任务队列"), "success")
+        return True
+
     async def clear_finished(self) -> int:
         """移除已结束任务及其文件快照，并返回移除数量。"""
 
@@ -482,6 +676,44 @@ class GuiBackend:
             if item.get("task_id") in removed:
                 self.files.pop(file_id, None)
         return len(removed)
+
+    async def clear_pending(self) -> int:
+        """一键移除所有尚未开始的待下载任务，返回移除数量。
+
+        被移除的任务仍可能残留在异步队列中，worker 取到后会因任务已不在
+        tasks 字典中而自动跳过，不会影响正在处理的任务。
+        """
+
+        removed = [
+            task_id for task_id, task in self.tasks.items() if task.state == "pending"
+        ]
+        for task_id in removed:
+            self.tasks.pop(task_id, None)
+        for file_id, item in list(self.files.items()):
+            if item.get("task_id") in removed:
+                self.files.pop(file_id, None)
+        if removed:
+            self.add_log(_("已清除 {0} 个待下载任务").format(len(removed)), "info")
+        return len(removed)
+
+    async def reload_cookies(self) -> int:
+        """从 settings.json 重新读取 Cookie 并热加载到下载器，无需重启。
+
+        配合本地同步脚本使用：在本地浏览器登录后把新 Cookie 写入 settings.json，
+        点“重载 Cookie”即可让下载器立即使用最新的 Cookie 池（严格轮流）。
+        返回重载后的 Cookie 数量。
+        """
+
+        if not self.xhs:
+            self.add_log(_("下载器尚未初始化，无法重载 Cookie"), "warning")
+            return 0
+        fresh = self.settings_manager.read()
+        cookie_str = fresh.get("cookie", "")
+        # 同步内存中的设置，保持一致
+        self.settings["cookie"] = cookie_str
+        count = self.xhs.manager.reload_cookies(cookie_str)
+        self.add_log(_("已重载 Cookie，当前共 {0} 个").format(count), "info")
+        return count
 
     async def start_monitor(self) -> dict[str, Any]:
         """清空剪贴板后启动监听；监听创建的任务与手动任务共用同一队列。"""
@@ -637,6 +869,8 @@ class GuiBackend:
                     "chunk": manager.chunk,
                     "timeout": manager.timeout,
                     "max_retry": manager.retry,
+                    "file_delay": manager.file_delay,
+                    "note_interval": manager.note_interval,
                     "image_format": manager.image_format,
                     "video_preference": manager.video_preference,
                     "proxy": manager.proxy,
@@ -743,12 +977,41 @@ class GuiBackend:
     async def snapshot(self) -> dict[str, Any]:
         """生成前端轮询所需的完整只读状态快照。"""
 
-        tasks = [task.as_dict() for task in self.tasks.values()]
+        all_tasks = list(self.tasks.values())
+        # 统计全量任务状态，保证前端指标在任务极多时仍准确。
+        task_counts = {
+            "processing": 0,
+            "pending": 0,
+            "success": 0,
+            "failed": 0,
+            "skipped": 0,
+            "cancelled": 0,
+        }
+        for task in all_tasks:
+            if task.state in task_counts:
+                task_counts[task.state] += 1
+        # 分页返回任务：页码 0 为最新一页。同时返回分页信息供前端渲染分页控件。
+        # 保持插入顺序（旧→新），前端自行反转为新→旧。
+        visible = [t for t in all_tasks if t.state != "cancelled"]
+        total = len(visible)
+        page_size = self.SNAPSHOT_TASK_LIMIT
+        total_pages = max(1, (total + page_size - 1) // page_size)
+        page = min(max(0, self.queue_page), total_pages - 1)
+        self.queue_page = page
+        # 从最新往前按页切片：page 0 = 最近 page_size 个。
+        end = total - page * page_size
+        start = max(0, end - page_size)
+        tasks = [task.as_dict() for task in visible[start:end]]
         history_enabled = self.xhs.manager.download_record if self.xhs else False
-        return {
+        result = {
             "disclaimer_accepted": self.settings["disclaimer_accepted"],
             "tasks": tasks,
+            "task_counts": task_counts,
+            "queue_page": page,
+            "queue_total_pages": total_pages,
+            "queue_total": total,
             "files": list(self.files.values()),
+            "paused": self.paused,
             "history_enabled": history_enabled,
             "history_revision": self.history_revision,
             "logs": list(self.logs),
@@ -763,6 +1026,13 @@ class GuiBackend:
                 "links": dict(ABOUT_URLS),
             },
         }
+        return result
+
+    async def set_queue_page(self, page: int) -> int:
+        """设置队列列表展示的页码，返回实际生效的页码。"""
+
+        self.queue_page = max(0, int(page))
+        return self.queue_page
 
 
 class GuiApi:
@@ -820,10 +1090,35 @@ class GuiApi:
 
         return self._backend.call(self._backend.cancel_task(task_id))
 
+    def pause_queue(self) -> bool:
+        """暂停任务队列，正在下载的作品会继续完成。"""
+
+        return self._backend.call(self._backend.pause_queue())
+
+    def resume_queue(self) -> bool:
+        """恢复任务队列，继续处理待下载任务。"""
+
+        return self._backend.call(self._backend.resume_queue())
+
     def clear_finished(self) -> int:
         """清理已完成、失败、跳过或取消的任务。"""
 
         return self._backend.call(self._backend.clear_finished())
+
+    def clear_pending(self) -> int:
+        """一键清除所有尚未开始的待下载任务。"""
+
+        return self._backend.call(self._backend.clear_pending())
+
+    def set_queue_page(self, page: int) -> int:
+        """设置队列列表展示的页码。"""
+
+        return self._backend.call(self._backend.set_queue_page(page))
+
+    def reload_cookies(self) -> int:
+        """从 settings.json 热重载 Cookie，无需重启。"""
+
+        return self._backend.call(self._backend.reload_cookies())
 
     def start_monitor(self) -> dict[str, Any]:
         """启动剪贴板监听模式。"""

@@ -22,6 +22,11 @@ class Settings:
         "timeout": 10,  # 超时时间(秒)
         "chunk": 1024 * 1024 * 2,  # 下载块大小(字节)
         "max_retry": 5,  # 最大重试次数
+        "file_delay": 5,  # 单个文件下载完成后的间隔(秒)，用于降低风控风险
+        "note_interval": 8,  # 单个作品处理完成后的间隔(秒)，用于降低风控风险
+        "batch_size": 10,  # 每处理多少个作品后额外休息一次，0 表示不分批
+        "batch_rest": 60,  # 每批之间的休息时长(秒)，用于进一步降低风控风险
+        "remote_port": 5560,  # 远程接收链接的 HTTP 服务端口，设为 0 则不启用
         "record_data": False,  # 是否记录作品数据
         "image_format": "JPEG",  # 图文作品格式
         "image_download": True,  # 是否下载图文

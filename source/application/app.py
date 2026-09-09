@@ -14,7 +14,7 @@ from re import compile
 from textwrap import dedent
 from types import SimpleNamespace
 from typing import Annotated, Awaitable, Callable
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
@@ -53,6 +53,7 @@ from ..module import (
     NoteGenerator,
     # sleep_time,
     ScriptServer,
+    get_logger,
     logging,
 )
 from ..translation import _, switch_language
@@ -73,6 +74,8 @@ def new_statistics(total: int = 0) -> SimpleNamespace:
         success=0,
         fail=0,
         skip=0,
+        # 记录最近一次失败的原因码，供 GUI 展示更精确的失败提示。
+        fail_reason="",
     )
 
 
@@ -145,6 +148,10 @@ class XHS:
         timeout=10,
         chunk=1024 * 1024,
         max_retry=5,
+        file_delay=5,
+        note_interval=8,
+        batch_size=10,
+        batch_rest=60,
         record_data=False,
         image_format="JPEG",
         image_download=True,
@@ -178,6 +185,10 @@ class XHS:
             proxy_download,
             timeout,
             max_retry,
+            file_delay,
+            note_interval,
+            batch_size,
+            batch_rest,
             record_data,
             image_format,
             image_download,
@@ -315,8 +326,9 @@ class XHS:
             return []
         statistics = new_statistics(len(urls))
         self.logging(_("共 {0} 个小红书作品待处理...").format(statistics.all))
-        result = [
-            await self.__deal_extract(
+        result = []
+        for idx, i in enumerate(urls):
+            r = await self.__deal_extract(
                 i,
                 download,
                 index,
@@ -326,8 +338,31 @@ class XHS:
                 progress_callback=progress_callback,
                 task_id=task_id,
             )
-            for i in urls
-        ]
+            result.append(r)
+            # 下载模式下不需要保留结果数据，及时释放内存
+            if download:
+                result[-1] = None
+            # 每个作品处理完后延迟，避免触发风控；间隔可在程序设置中配置，并叠加 1~3 秒随机抖动。
+            if download and idx < len(urls) - 1:
+                # 分批休息：每处理 batch_size 个作品额外休息 batch_rest 秒，进一步降低风控风险。
+                if (
+                    self.manager.batch_size > 0
+                    and self.manager.batch_rest > 0
+                    and (idx + 1) % self.manager.batch_size == 0
+                ):
+                    self.logging(
+                        _("已处理 {0} 个作品，休息 {1} 秒以降低风控风险...").format(
+                            idx + 1, self.manager.batch_rest
+                        )
+                    )
+                    self.manager.logger.info(
+                        f"[批次休息] 已处理 {idx + 1} 个作品，休息 {self.manager.batch_rest} 秒"
+                    )
+                    await sleep(self.manager.batch_rest)
+                delay = self.manager.jittered_delay(self.manager.note_interval)
+                if delay > 0:
+                    self.manager.logger.debug(f"[作品间隔] 延迟 {delay:.1f} 秒 ({idx+1}/{len(urls)})")
+                    await sleep(delay)
         self.show_statistics(
             statistics,
         )
@@ -339,6 +374,7 @@ class XHS:
                     "success": statistics.success,
                     "fail": statistics.fail,
                     "skip": statistics.skip,
+                    "fail_reason": getattr(statistics, "fail_reason", ""),
                 }
             )
         return result
@@ -405,6 +441,8 @@ class XHS:
                     False,
                     proxy=proxy,
                 )
+                # 短链常被小红书导向 login?redirectPath=<真实地址>，需解包出真实作品链接
+                i = self.__unwrap_login_redirect(i)
             if u := self.SHARE_XHS.search(i):
                 urls.append(u.group())
             elif u := self.SHARE_RN.search(i):
@@ -418,6 +456,20 @@ class XHS:
             elif u := self.USER_RN.search(i):
                 urls.append(u.group())
         return urls
+
+    @staticmethod
+    def __unwrap_login_redirect(url: str) -> str:
+        """短链解析后若跳到 login?redirectPath=<真实地址>，提取并解码出真实作品链接。"""
+
+        if not url or "redirectPath=" not in url:
+            return url
+        try:
+            redirect = parse_qs(urlparse(url).query).get("redirectPath")
+            if redirect:
+                return unquote(redirect[0])
+        except Exception:
+            pass
+        return url
 
     def extract_id(self, links: list[str]) -> list[str]:
         ids = []
@@ -437,17 +489,61 @@ class XHS:
         proxy: str | None = None,
     ) -> Namespace | dict:
         self.logging(_("开始处理作品：{0}").format(id_))
+        self.manager.logger.info(f"[开始] 处理作品 {id_} | URL: {url}")
         html = await self.html.request_url(
             url,
             cookie=cookie,
             proxy=proxy,
         )
         namespace = self.__generate_data_object(html)
-        if not namespace:
+        if namespace:
+            self.manager.logger.info(f"[成功] 作品 {id_} 获取数据成功")
+            return namespace
+
+        reason = getattr(self.convert, "failure_reason", "")
+
+        # 页面能打开但拿不到作品数据（link_invalid）时，所用 Cookie 可能已失效。
+        # 只要配置了多个 Cookie，无论是否显式指定 Cookie，都自动换其他 Cookie 重试，
+        # 避免单个 Cookie 失效导致轮到它的所有作品都失败。
+        if reason == "link_invalid" and self.manager.cookie_count > 1:
+            max_retry = min(self.manager.cookie_count - 1, 2)
+            last_tried = cookie
+            for attempt in range(1, max_retry + 1):
+                alt_cookie = self.manager.pick_cookie(exclude=last_tried)
+                last_tried = alt_cookie
+                self.manager.logger.warning(
+                    f"[Cookie重试] 作品 {id_} 数据为空，疑似所用 Cookie 已失效，"
+                    f"换用其他 Cookie 重试（{attempt}/{max_retry}）"
+                )
+                self.logging(
+                    _("{0} 数据为空，疑似 Cookie 失效，正在换用其他 Cookie 重试（{1}/{2}）").format(
+                        id_, attempt, max_retry
+                    ),
+                    WARNING,
+                )
+                html = await self.html.request_url(url, cookie=alt_cookie, proxy=proxy)
+                namespace = self.__generate_data_object(html)
+                if namespace:
+                    self.manager.logger.info(f"[成功] 作品 {id_} 换用其他 Cookie 后获取数据成功")
+                    return namespace
+                reason = getattr(self.convert, "failure_reason", "")
+                if reason != "link_invalid":
+                    break  # 已不是“数据为空”，无需继续换 Cookie
+
+        count.fail_reason = reason
+        if reason == "link_invalid":
+            self.logging(
+                _("{0} 链接已失效（xsec_token 过期或作品已删除），请重新复制该作品链接").format(id_),
+                ERROR,
+            )
+            self.manager.logger.error(
+                f"[失败] 作品 {id_} 链接已失效（拿不到作品数据，多为 xsec_token 过期或作品已删除）| URL: {url}"
+            )
+        else:
             self.logging(_("{0} 获取数据失败").format(id_), ERROR)
-            count.fail += 1
-            return {}
-        return namespace
+            self.manager.logger.error(f"[失败] 作品 {id_} 获取数据失败 | URL: {url}")
+        count.fail += 1
+        return {}
 
     async def _check_existing_record(
         self,

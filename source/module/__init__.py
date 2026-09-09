@@ -44,3 +44,4 @@ from .tools import (
 )
 from .script import ScriptServer
 from .note_info import NoteGenerator
+from .logger import setup_logger, get_logger

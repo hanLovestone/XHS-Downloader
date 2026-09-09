@@ -1,5 +1,6 @@
 """启动 GUI 及其 PyWebView 下载器桥接。"""
 
+import os
 import sys
 from pathlib import Path
 
@@ -61,6 +62,8 @@ def launch() -> None:
         )
     finally:
         backend.stop()
+        # 保险：窗口关闭后强制结束进程，避免后端残留导致“点叉号关不掉、需强制退出”。
+        os._exit(0)
 
 
 def main() -> None:

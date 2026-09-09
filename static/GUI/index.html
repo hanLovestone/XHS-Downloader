@@ -57,6 +57,9 @@
     <symbol id="play" viewBox="0 0 24 24">
         <path d="m6 3 14 9-14 9Z"/>
     </symbol>
+    <symbol id="pause" viewBox="0 0 24 24">
+        <path d="M7 4v16M17 4v16"/>
+    </symbol>
     <symbol id="x" viewBox="0 0 24 24">
         <path d="M18 6 6 18M6 6l12 12"/>
     </symbol>
@@ -283,11 +286,21 @@
             <section class="view" data-page="queue">
                 <div class="page-heading queue-heading">
                     <div class="heading-actions">
+                        <button class="secondary-button" id="togglePauseQueue" type="button">
+                            <svg id="pauseQueueIcon">
+                                <use href="#pause"/>
+                            </svg>
+                            <span id="pauseQueueLabel" data-i18n="queue.pause"></span></button>
                         <button class="secondary-button" id="openDownloadFolder" type="button">
                             <svg>
                                 <use href="#external"/>
                             </svg>
                             <span data-i18n="queue.open_folder"></span></button>
+                        <button class="secondary-button danger-subtle" id="clearPending" type="button">
+                            <svg>
+                                <use href="#x"/>
+                            </svg>
+                            <span data-i18n="queue.clear_pending"></span></button>
                         <button class="secondary-button danger-subtle" id="clearFinished" type="button">
                             <svg>
                                 <use href="#trash"/>
@@ -332,6 +345,15 @@
                             <div class="queue-list" id="queueList" hidden></div>
                             <div class="empty-state" id="queueEmpty"><span><svg><use href="#list"/></svg></span><strong
                                     data-i18n="task.queue_empty"></strong></div>
+                        </div>
+                        <div class="queue-pagination" id="queuePagination" hidden>
+                            <button class="secondary-button" id="queuePrevPage" type="button">
+                                <svg><use href="#chevron"/></svg>
+                                <span data-i18n="queue.prev_page"></span></button>
+                            <span class="queue-page-info" id="queuePageInfo"></span>
+                            <button class="secondary-button" id="queueNextPage" type="button">
+                                <span data-i18n="queue.next_page"></span>
+                                <svg><use href="#chevron"/></svg></button>
                         </div>
                     </section>
                 </div>
@@ -526,7 +548,14 @@
                             <div class="field-grid">
                                 <label class="field full"><span data-i18n="settings.cookie"></span><textarea
                                         id="settingsCookie" rows="4" spellcheck="false"
+                                        data-i18n-placeholder="settings.cookie_placeholder"
                                         autocomplete="off"></textarea></label>
+                                <div class="field full cookie-reload-row">
+                                    <button class="secondary-button" id="reloadCookies" type="button">
+                                        <svg><use href="#refresh"/></svg>
+                                        <span data-i18n="settings.reload_cookies"></span></button>
+                                    <span class="cookie-count-hint" id="cookieCountHint"></span>
+                                </div>
                                 <label class="field full"><span data-i18n="settings.impersonate"></span><input
                                         id="settingsImpersonate"
                                                                                          type="text"></label>
@@ -548,6 +577,16 @@
                                                                                  min="1" step="1"><span
                                             data-i18n="settings.byte"></span></div>
                                     <small data-i18n="settings.chunk_help"></small></label>
+                                <label class="field"><span data-i18n="settings.file_delay"></span>
+                                    <div class="suffix-input"><input id="settingsFileDelay" type="number" min="0"><span
+                                            data-i18n="settings.second"></span>
+                                    </div>
+                                    <small data-i18n="settings.file_delay_help"></small></label>
+                                <label class="field"><span data-i18n="settings.note_interval"></span>
+                                    <div class="suffix-input"><input id="settingsNoteInterval" type="number" min="0"><span
+                                            data-i18n="settings.second"></span>
+                                    </div>
+                                    <small data-i18n="settings.note_interval_help"></small></label>
                             </div>
                             <div class="setting-rows standalone">
                                 <div class="setting-row">
