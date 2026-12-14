@@ -2660,3 +2660,14 @@ dialog.modal::backdrop {
     white-space: nowrap;
     max-width: 100%;
 }
+
+
+/* 失败任务的 ID 可点击：悬停变色提示可跳转到浏览器 */
+.queue-detail code.queue-link-open {
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+.queue-detail code.queue-link-open:hover {
+    color: #ff2442;
+}

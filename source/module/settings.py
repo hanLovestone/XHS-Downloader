@@ -16,7 +16,8 @@ class Settings:
         "folder_name": "Download",  # 下载文件夹名称
         "name_format": "发布时间 作者昵称 作品标题",  # 文件命名格式
         "impersonate": IMPERSONATE,  # 浏览器模拟目标
-        "cookie": "",  # Cookie
+        "cookie": "",  # Cookie (普通组)
+        "premium_cookie": "",  # 高级 Cookie (保底重试组)
         "proxy": None,  # 代理设置
         "proxy_download": False,  # 下载文件时使用网络代理
         "timeout": 10,  # 超时时间(秒)

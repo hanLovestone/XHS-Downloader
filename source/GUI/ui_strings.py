@@ -143,8 +143,10 @@ def get_ui_messages() -> dict[str, str]:
             "开启后，作品文件属性的修改时间会被设置为作品发布时间"
         ),
         "settings.impersonate": _("浏览器模拟目标"),
-        "settings.cookie": _("Cookie"),
-        "settings.cookie_placeholder": _("可填入多个 Cookie，每行一个，下载时将严格轮流选用；单个失败会自动切换另一个"),
+        "settings.cookie": _("普通 Cookie (日常下载)"),
+        "settings.cookie_placeholder": _("可填入多个普通 Cookie，每行一个，下载大多数作品时将严格轮流选用；单个失败会自动切换同组另一个"),
+        "settings.premium_cookie": _("高级保底 Cookie (失败重试)"),
+        "settings.premium_cookie_placeholder": _("可填入高权重/高级账号 Cookie，每行一个。普通 Cookie 下载失败的作品，将自动使用本组 Cookie 统一保底重试"),
         "settings.reload_cookies": _("重载 Cookie"),
         "settings.cookie_count_hint": _("当前已加载 {count} 个 Cookie"),
         "settings.proxy": _("网络代理"),

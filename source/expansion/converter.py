@@ -13,6 +13,7 @@ _logger = logging.getLogger("xhs_downloader")
 
 class Converter:
     YAML_ILLEGAL = compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+    NEW_SET = compile(r"new Set\((\[[^\]]*\])\)")
     INITIAL_STATE = "//script/text()"
     PC_KEYS_LINK = (
         "note",
@@ -69,6 +70,7 @@ class Converter:
     def _convert_object(cls, text: str) -> dict:
         cleaned = cls.YAML_ILLEGAL.sub("", text.lstrip("window.__INITIAL_STATE__="))
         cleaned = cleaned.replace("new Map([])", "[]").replace("undefined", "null")
+        cleaned = cls.NEW_SET.sub(r"\1", cleaned)
         return safe_load(cleaned)
 
     @classmethod

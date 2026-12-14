@@ -1,7 +1,9 @@
 """PyWebView 静态界面与下载器核心之间的运行时桥接层。"""
 
 import asyncio
+import os
 import sys
+import time
 from asyncio import CancelledError
 from collections import deque
 from contextlib import suppress
@@ -222,9 +224,64 @@ class GuiBackend:
             daemon=True,
         )
         self.thread.start()
+        Thread(
+            target=self._watchdog_loop,
+            name="xhs-watchdog",
+            daemon=True,
+        ).start()
         if not wait:
             return
         self.wait_until_ready()
+
+    def _watchdog_loop(self) -> None:
+        """卡死看门狗：独立线程，不依赖事件循环。
+
+        若日志超过 15 分钟没有更新、且最后记录仍处于下载进行中状态，
+        判定事件循环被不可取消的底层调用卡死，就地重启进程恢复服务。
+        """
+
+        log_dir = Path(VOLUME).joinpath("Logs")
+        stale_limit = 15 * 60
+        inflight_markers = (
+            "等待信号量", "发起HTTP请求", "收到响应",
+            "下载开始", "断点续传", "下载进度",
+        )
+        time.sleep(120)  # 启动初期日志可能尚未产生，先静默
+        while not self.closed:
+            try:
+                logs = sorted(
+                    log_dir.glob("xhs_*.log"),
+                    key=lambda p: p.stat().st_mtime,
+                )
+                if logs:
+                    newest = logs[-1]
+                    age = time.time() - newest.stat().st_mtime
+                    if age >= stale_limit:
+                        # 只看最后一行有效日志：处于“已开始未结束”状态才算卡死；
+                        # 若最后一行是下载成功/失败/启动横幅，说明队列闲置，不应重启。
+                        tail_lines = [
+                            l for l in newest.read_text(errors="ignore").splitlines()
+                            if l.strip()
+                        ]
+                        last_line = tail_lines[-1] if tail_lines else ""
+                        finished_markers = ("下载成功", "获取数据成功", "[失败]", "跳过", "日志开始", "=")
+                        if (
+                            any(kw in last_line for kw in inflight_markers)
+                            and not any(kw in last_line for kw in finished_markers)
+                        ):
+                            print(
+                                f"[watchdog] 检测到下载卡死（日志 {int(age/60)} 分钟未更新），重启进程",
+                                flush=True,
+                            )
+                            time.sleep(2)
+                            os.chdir(str(Path(VOLUME).parent))
+                            os.execv(
+                                sys.executable,
+                                [sys.executable, "main.py"],
+                            )
+            except Exception:
+                pass
+            time.sleep(60)
 
     def wait_until_ready(self, timeout: float | None = None) -> None:
         """等待 GUI 后端线程完成初始化，以便处理接口调用。"""
@@ -270,6 +327,7 @@ class GuiBackend:
         await self._create_xhs()
         self.worker = asyncio.create_task(self._worker_loop())
         await self._start_remote_server()
+        asyncio.create_task(self._restore_pending())
 
     async def _start_remote_server(self) -> None:
         """在当前事件循环里启动远程接收链接的 HTTP 服务。
@@ -471,6 +529,60 @@ async function send(){
             }
         )
 
+    # ---- 队列持久化：进程重启/卡死恢复后自动找回未完成任务 ----
+    @property
+    def _pending_file(self) -> Path:
+        return Path(VOLUME).joinpath("queue_pending.jsonl")
+
+    def _persist_pending(self, url: str) -> None:
+        try:
+            pf = self._pending_file
+            existing = set()
+            if pf.exists():
+                existing = {
+                    ln.strip()
+                    for ln in pf.read_text(errors="ignore").splitlines()
+                    if ln.strip()
+                }
+            if url not in existing:
+                with pf.open("a", encoding="utf-8") as f:
+                    f.write(url + "\n")
+        except Exception:
+            pass
+
+    def _unpersist_pending(self, url: str) -> None:
+        try:
+            pf = self._pending_file
+            if not pf.exists():
+                return
+            lines = [
+                ln
+                for ln in pf.read_text(errors="ignore").splitlines()
+                if ln.strip() and ln.strip() != url
+            ]
+            pf.write_text(
+                "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8"
+            )
+        except Exception:
+            pass
+
+    async def _restore_pending(self) -> None:
+        pf = self._pending_file
+        if not pf.exists():
+            return
+        urls = [
+            ln.strip()
+            for ln in pf.read_text(errors="ignore").splitlines()
+            if ln.strip()
+        ]
+        if not urls:
+            return
+        self.add_log(
+            f"[队列恢复] 检测到上次未完成的 {len(urls)} 个任务，自动重新入队",
+            "warning",
+        )
+        await self._enqueue_links("\n".join(urls), "restored")
+
     async def _enqueue_links(
         self,
         content: str,
@@ -495,6 +607,7 @@ async function send(){
                 display_text=task_display_id(link),
             )
             self.task_queue.put_nowait(task_id)
+            self._persist_pending(link)
             ids.append(task_id)
         return ids
 
@@ -594,6 +707,8 @@ async function send(){
         except Exception as error:
             task.state = "failed"
             self.add_log(str(error), "error")
+        if task.state in ("success", "failed", "skipped"):
+            self._unpersist_pending(task.url)
 
     @staticmethod
     def _describe_fail_reason(reason: str) -> str:
@@ -601,6 +716,10 @@ async function send(){
 
         if reason == "link_invalid":
             return _("链接已失效（xsec_token 过期或作品已删除），请重新复制链接")
+        if reason == "login_required":
+            return _("该作品仅登录可见，当前 Cookie 为游客态（缺少 web_session），请改用登录态 Cookie")
+        if reason == "server_degraded":
+            return _("小红书服务端返回降级缓存页（SSR 超时），属瞬时故障，可稍后重试")
         if reason == "empty_page":
             return _("页面内容为空，可能是网络或请求异常，可稍后重试")
         return _("获取作品数据失败")
@@ -701,7 +820,7 @@ async function send(){
 
         配合本地同步脚本使用：在本地浏览器登录后把新 Cookie 写入 settings.json，
         点“重载 Cookie”即可让下载器立即使用最新的 Cookie 池（严格轮流）。
-        返回重载后的 Cookie 数量。
+        返回重载后的 Cookie 总数量。
         """
 
         if not self.xhs:
@@ -709,11 +828,18 @@ async function send(){
             return 0
         fresh = self.settings_manager.read()
         cookie_str = fresh.get("cookie", "")
+        premium_cookie_str = fresh.get("premium_cookie", "")
         # 同步内存中的设置，保持一致
         self.settings["cookie"] = cookie_str
-        count = self.xhs.manager.reload_cookies(cookie_str)
-        self.add_log(_("已重载 Cookie，当前共 {0} 个").format(count), "info")
-        return count
+        self.settings["premium_cookie"] = premium_cookie_str
+        count, prem_count = self.xhs.manager.reload_cookies(cookie_str, premium_cookie_str)
+        self.add_log(
+            _("已重载 Cookie，当前普通 Cookie {0} 个，高级保底 Cookie {1} 个").format(
+                count, prem_count
+            ),
+            "info",
+        )
+        return count + prem_count
 
     async def start_monitor(self) -> dict[str, Any]:
         """清空剪贴板后启动监听；监听创建的任务与手动任务共用同一队列。"""
@@ -1059,6 +1185,21 @@ class GuiApi:
         """读取剪贴板文本。"""
 
         return self._backend.call(self._backend.read_clipboard())
+
+    def open_external(self, url: str) -> bool:
+        """用系统默认浏览器打开链接。
+
+        PyWebView 窗口会拦截 window.open 新窗口请求，
+        因此前端点击失败项 ID 时需通过此原生方法打开外部浏览器。
+        """
+
+        import webbrowser
+
+        url = str(url or "")
+        if url.startswith(("http://", "https://")):
+            webbrowser.open(url)
+            return True
+        return False
 
     def browse_directory(self, directory: str = "") -> str:
         """打开系统目录选择器并返回用户选中的路径。"""

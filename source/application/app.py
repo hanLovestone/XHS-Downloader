@@ -145,6 +145,7 @@ class XHS:
         name_format="发布时间 作者昵称 作品标题",
         impersonate: str = IMPERSONATE,
         cookie: str = "",
+        premium_cookie: str = "",
         proxy: str | None = None,
         proxy_download: bool = False,
         timeout=10,
@@ -207,6 +208,7 @@ class XHS:
             note_format,
             self.CLEANER,
             self.print,
+            premium_cookie=premium_cookie,
         )
         self.mapping_data = mapping_data or {}
         self.map_recorder = MapRecorder(
@@ -337,7 +339,9 @@ class XHS:
         statistics = new_statistics(len(urls))
         self.logging(_("共 {0} 个小红书作品待处理...").format(statistics.all))
         result = []
+        failed_tasks = []
         for idx, i in enumerate(urls):
+            prev_fail = statistics.fail
             r = await self.__deal_extract(
                 i,
                 download,
@@ -347,8 +351,11 @@ class XHS:
                 count=statistics,
                 progress_callback=progress_callback,
                 task_id=task_id,
+                premium=False,
             )
             result.append(r)
+            if statistics.fail > prev_fail:
+                failed_tasks.append((idx, i))
             # 下载模式下不需要保留结果数据，及时释放内存
             if download:
                 result[-1] = None
@@ -373,6 +380,54 @@ class XHS:
                 if delay > 0:
                     self.manager.logger.debug(f"[作品间隔] 延迟 {delay:.1f} 秒 ({idx+1}/{len(urls)})")
                     await sleep(delay)
+
+        # 第二轮：若存在失败作品且配置了高级 Cookie，用高级 Cookie 组集中重试这批失败作品
+        if failed_tasks and self.manager.premium_cookie_count > 0:
+            self.logging(
+                _("第一轮完成：共 {0} 个作品处理失败，正在使用【高级 Cookie 组】重试下载...").format(
+                    len(failed_tasks)
+                ),
+                WARNING,
+            )
+            self.manager.logger.warning(
+                f"[高级Cookie保底] 开始集中重试 {len(failed_tasks)} 个失败作品"
+            )
+            for retry_idx, (orig_idx, failed_url) in enumerate(failed_tasks, start=1):
+                retry_stat = new_statistics(1)
+                retry_r = await self.__deal_extract(
+                    failed_url,
+                    download,
+                    index,
+                    check_record=check_record,
+                    proxy=proxy,
+                    count=retry_stat,
+                    progress_callback=progress_callback,
+                    task_id=task_id,
+                    premium=True,
+                )
+                if retry_stat.success > 0:
+                    statistics.success += 1
+                    statistics.fail -= 1
+                    if not download:
+                        result[orig_idx] = retry_r
+                    note_id = self.extract_link_id(failed_url)
+                    self.logging(
+                        _("【高级 Cookie 保底成功】作品 {0} 重试完成 ({1}/{2})").format(
+                            note_id, retry_idx, len(failed_tasks)
+                        ),
+                        INFO,
+                    )
+                    self.manager.logger.info(
+                        f"[高级Cookie成功] 作品 {note_id} 兜底重试下载成功"
+                    )
+                else:
+                    self.manager.logger.error(
+                        f"[高级Cookie失败] 作品 {failed_url} 高级组重试仍未成功"
+                    )
+                if download and retry_idx < len(failed_tasks):
+                    delay = self.manager.jittered_delay(self.manager.note_interval)
+                    if delay > 0:
+                        await sleep(delay)
         self.show_statistics(
             statistics,
         )
@@ -497,33 +552,43 @@ class XHS:
         count: SimpleNamespace,
         cookie: str | None = None,
         proxy: str | None = None,
+        premium: bool = False,
     ) -> Namespace | dict:
+        cookie_tag = "高级Cookie" if premium else "普通Cookie"
         self.logging(_("开始处理作品：{0}").format(id_))
-        self.manager.logger.info(f"[开始] 处理作品 {id_} | URL: {url}")
+        self.manager.logger.info(f"[开始] 处理作品 {id_} [{cookie_tag}] | URL: {url}")
+        # meta 用于回传响应元信息(最终 URL、error_code、x-fe-status)，
+        # 以便区分“该作品仅登录可见”“服务端降级缓存页”和“链接真的失效”。
+        meta: dict = {}
         html = await self.html.request_url(
             url,
             cookie=cookie,
             proxy=proxy,
+            premium=premium,
+            meta=meta,
         )
         namespace = self.__generate_data_object(html)
         if namespace:
-            self.manager.logger.info(f"[成功] 作品 {id_} 获取数据成功")
+            self.manager.logger.info(f"[成功] 作品 {id_} [{cookie_tag}] 获取数据成功")
             return namespace
 
         reason = getattr(self.convert, "failure_reason", "")
+        pool_count = (
+            self.manager.premium_cookie_count if premium else self.manager.cookie_count
+        )
 
         # 页面能打开但拿不到作品数据（link_invalid）时，所用 Cookie 可能已失效。
         # 只要配置了多个 Cookie，无论是否显式指定 Cookie，都自动换其他 Cookie 重试，
         # 避免单个 Cookie 失效导致轮到它的所有作品都失败。
-        if reason == "link_invalid" and self.manager.cookie_count > 1:
-            max_retry = min(self.manager.cookie_count - 1, 2)
+        if reason == "link_invalid" and pool_count > 1:
+            max_retry = min(pool_count - 1, 2)
             last_tried = cookie
             for attempt in range(1, max_retry + 1):
-                alt_cookie = self.manager.pick_cookie(exclude=last_tried)
+                alt_cookie = self.manager.pick_cookie(exclude=last_tried, premium=premium)
                 last_tried = alt_cookie
                 self.manager.logger.warning(
-                    f"[Cookie重试] 作品 {id_} 数据为空，疑似所用 Cookie 已失效，"
-                    f"换用其他 Cookie 重试（{attempt}/{max_retry}）"
+                    f"[{cookie_tag}重试] 作品 {id_} 数据为空，疑似所用 Cookie 已失效，"
+                    f"换用同组其他 Cookie 重试（{attempt}/{max_retry}）"
                 )
                 self.logging(
                     _("{0} 数据为空，疑似 Cookie 失效，正在换用其他 Cookie 重试（{1}/{2}）").format(
@@ -531,27 +596,65 @@ class XHS:
                     ),
                     WARNING,
                 )
-                html = await self.html.request_url(url, cookie=alt_cookie, proxy=proxy)
+                html = await self.html.request_url(
+                    url, cookie=alt_cookie, proxy=proxy, premium=premium, meta=meta
+                )
                 namespace = self.__generate_data_object(html)
                 if namespace:
-                    self.manager.logger.info(f"[成功] 作品 {id_} 换用其他 Cookie 后获取数据成功")
+                    self.manager.logger.info(
+                        f"[成功] 作品 {id_} [{cookie_tag}] 换用其他 Cookie 后获取数据成功"
+                    )
                     return namespace
                 reason = getattr(self.convert, "failure_reason", "")
                 if reason != "link_invalid":
                     break  # 已不是“数据为空”，无需继续换 Cookie
 
+        error_code = meta.get("error_code", "")
+        redirected_404 = bool(meta.get("redirected_404"))
+        fe_status = meta.get("fe_status", "")
+
+        # 失败原因细分：这三种情况在页面上都表现为“拿不到作品数据”，但处置方式完全不同，
+        # 过去统一报“链接已失效（xsec_token 过期或作品已删除）”会把排查带偏。
+        if reason == "link_invalid" and fe_status:
+            # 小红书前端 SSR 超时后返回的降级缓存页，内容与本作品无关，属瞬时故障。
+            reason = "server_degraded"
+        elif reason == "link_invalid" and (error_code or redirected_404):
+            # 服务端 302→/404 且带 error_code(实测 300031“当前笔记暂时无法浏览”)：
+            # 该作品对当前 Cookie 身份不可见，多为普通池是游客态 Cookie(缺 web_session)
+            # 而作品仅登录可见，与 xsec_token 过期或作品删除无关。
+            reason = "login_required"
+
         count.fail_reason = reason
-        if reason == "link_invalid":
+        if reason == "server_degraded":
+            self.logging(
+                _("作品 {0} 拿到的是小红书服务端降级缓存页（SSR 超时），属瞬时故障，可稍后重试").format(id_),
+                ERROR,
+            )
+            self.manager.logger.error(
+                f"[失败] 作品 {id_} [{cookie_tag}] 服务端降级缓存页(x-fe-status={fe_status})，"
+                f"重试后仍未拿到作品页，属瞬时故障 | URL: {url}"
+            )
+        elif reason == "login_required":
+            self.logging(
+                _("作品 {0} 仅登录可见，当前 Cookie 为游客态（缺少 web_session），请改用登录态 Cookie").format(id_),
+                ERROR,
+            )
+            self.manager.logger.error(
+                f"[失败] 作品 {id_} [{cookie_tag}] 该作品仅登录可见"
+                f"（服务端 302→/404，error_code={error_code or '未知'}）；"
+                f"当前 Cookie 为游客态，并非 xsec_token 过期或作品已删除 | URL: {url}"
+            )
+        elif reason == "link_invalid":
             self.logging(
                 _("{0} 链接已失效（xsec_token 过期或作品已删除），请重新复制该作品链接").format(id_),
                 ERROR,
             )
             self.manager.logger.error(
-                f"[失败] 作品 {id_} 链接已失效（拿不到作品数据，多为 xsec_token 过期或作品已删除）| URL: {url}"
+                f"[失败] 作品 {id_} [{cookie_tag}] 链接已失效（拿不到作品数据，多为 xsec_token 过期或作品已删除）| URL: {url}"
             )
         else:
             self.logging(_("{0} 获取数据失败").format(id_), ERROR)
-            self.manager.logger.error(f"[失败] 作品 {id_} 获取数据失败 | URL: {url}")
+            self.manager.logger.error(f"[失败] 作品 {id_} [{cookie_tag}] 获取数据失败 | URL: {url}")
         count.fail += 1
         return {}
 
@@ -629,6 +732,7 @@ class XHS:
         progress_callback: Callable[[dict], None] | None = None,
         task_id: str | None = None,
         count: SimpleNamespace | None = None,
+        premium: bool = False,
     ):
         """提取并处理一个作品；记录只在进入流程时检查一次。"""
 
@@ -643,6 +747,7 @@ class XHS:
             count=count,
             cookie=cookie,
             proxy=proxy,
+            premium=premium,
         )
         if not isinstance(namespace, Namespace):
             return namespace

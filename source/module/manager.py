@@ -79,6 +79,7 @@ class Manager:
         note_format: str,
         cleaner: "Cleaner",
         print_object,
+        premium_cookie: str = "",
     ):
         self.print = print_object
         self.root = root
@@ -105,11 +106,15 @@ class Manager:
         self.proxy_download = self.check_bool(proxy_download, False)
         self.proxy = self.__check_proxy(proxy)
         self.print_proxy_tip()
-        # 支持多个 Cookie：按换行分隔解析成列表，请求时严格轮流选用，失败时切换到下一个。
+        # 普通 Cookie 组：按换行分隔解析成列表，请求时严格轮流选用，失败时切换到下一个。
         self.cookies = self.__parse_cookies(cookie)
         self.cookie = self.cookies[0] if self.cookies else ""
-        # 轮流指针：指向下一次要使用的 Cookie 下标。
+        # 轮流指针：指向下一次要使用的普通 Cookie 下标。
         self._cookie_index = 0
+        # 高级 Cookie 组：用于失败作品保底重试。
+        self.premium_cookies = self.__parse_cookies(premium_cookie)
+        self.premium_cookie = self.premium_cookies[0] if self.premium_cookies else ""
+        self._premium_cookie_index = 0
         # 单 Cookie 保持原有烘焙行为；多 Cookie 时不烘焙，改为每次请求通过 header 精确指定。
         jar_cookies = (
             self.cookie_str_to_dict(self.cookie) if len(self.cookies) <= 1 else {}
@@ -354,19 +359,27 @@ class Manager:
             return []
         return [part.strip() for part in cookie_str.splitlines() if part.strip()]
 
-    def pick_cookie(self, exclude: str | None = None) -> str:
+    def pick_cookie(self, exclude: str | None = None, premium: bool = False) -> str:
         """严格轮流（round-robin）取下一个 Cookie；若正好是上次失败的 exclude，则再跳一个。"""
 
-        if not self.cookies:
+        pool = self.premium_cookies if premium else self.cookies
+        if not pool:
             return ""
-        if len(self.cookies) == 1:
-            return self.cookies[0]
-        count = len(self.cookies)
-        selected = self.cookies[self._cookie_index % count]
+        if len(pool) == 1:
+            return pool[0]
+        count = len(pool)
+        if premium:
+            selected = pool[self._premium_cookie_index % count]
+            self._premium_cookie_index = (self._premium_cookie_index + 1) % count
+            if exclude is not None and selected == exclude:
+                selected = pool[self._premium_cookie_index % count]
+                self._premium_cookie_index = (self._premium_cookie_index + 1) % count
+            return selected
+        selected = pool[self._cookie_index % count]
         self._cookie_index = (self._cookie_index + 1) % count
         # 如果选中的正好是上次失败的 Cookie，跳过一个改用下一个。
         if exclude is not None and selected == exclude:
-            selected = self.cookies[self._cookie_index % count]
+            selected = pool[self._cookie_index % count]
             self._cookie_index = (self._cookie_index + 1) % count
         return selected
 
@@ -374,17 +387,23 @@ class Manager:
     def cookie_count(self) -> int:
         return len(self.cookies)
 
-    def reload_cookies(self, cookie_str: str) -> int:
-        """热重载 Cookie：重新解析配置文本并重置轮流指针，无需重启。
+    @property
+    def premium_cookie_count(self) -> int:
+        return len(self.premium_cookies)
 
-        请求层每次都会通过 pick_cookie() + 请求头指定 Cookie，不依赖会话 cookie jar，
-        因此只需更新 Cookie 列表即可立即生效。返回重载后的 Cookie 数量。
-        """
+    def reload_cookies(
+        self, cookie_str: str, premium_cookie_str: str | None = None
+    ) -> tuple[int, int]:
+        """热重载 Cookie：重新解析两组配置文本并重置轮流指针，无需重启。返回 (普通Cookie数, 高级Cookie数)。"""
 
         self.cookies = self.__parse_cookies(cookie_str)
         self.cookie = self.cookies[0] if self.cookies else ""
         self._cookie_index = 0
-        return len(self.cookies)
+        if premium_cookie_str is not None:
+            self.premium_cookies = self.__parse_cookies(premium_cookie_str)
+            self.premium_cookie = self.premium_cookies[0] if self.premium_cookies else ""
+            self._premium_cookie_index = 0
+        return len(self.cookies), len(self.premium_cookies)
 
     @staticmethod
     def jittered_delay(base: float) -> float:

@@ -888,6 +888,20 @@
         const link = document.createElement("code");
         link.textContent = task.display_text;
         link.title = task.url || task.display_text;
+        // 失败任务：点击 ID 直接在浏览器打开作品链接，方便核查链接状态。
+        if (task.state === "failed" && task.url) {
+            link.classList.add("queue-link-open");
+            link.addEventListener("click", () => {
+                // PyWebView 会拦截 window.open，需调用原生 API 打开系统浏览器；
+                // 常规浏览器环境（无 pywebview 桥）回退到 window.open
+                const api = window.pywebview && window.pywebview.api;
+                if (api && api.open_external) {
+                    api.open_external(task.url);
+                } else {
+                    window.open(task.url, "_blank", "noopener");
+                }
+            });
+        }
         const stateLine = document.createElement("div");
         stateLine.className = "queue-state-line";
         const state = document.createElement("span");
@@ -1172,6 +1186,10 @@
         document.getElementById("settingsRecordData").checked = Boolean(settings.record_data);
         document.getElementById("settingsWriteMtime").checked = Boolean(settings.write_mtime);
         document.getElementById("settingsCookie").value = settings.cookie || "";
+        const premEl = document.getElementById("settingsPremiumCookie");
+        if (premEl) {
+            premEl.value = settings.premium_cookie || "";
+        }
         document.getElementById("settingsImpersonate").value = settings.impersonate || "";
         document.getElementById("settingsProxy").value = settings.proxy || "";
         document.getElementById("settingsTimeout").value = String(settings.timeout);
@@ -1226,6 +1244,9 @@
             record_data: document.getElementById("settingsRecordData").checked,
             write_mtime: document.getElementById("settingsWriteMtime").checked,
             cookie: document.getElementById("settingsCookie").value.trim(),
+            premium_cookie: document.getElementById("settingsPremiumCookie")
+                ? document.getElementById("settingsPremiumCookie").value.trim()
+                : "",
             impersonate: document.getElementById("settingsImpersonate").value.trim(),
             proxy: document.getElementById("settingsProxy").value.trim() || null,
             timeout: Number(document.getElementById("settingsTimeout").value || 10),
