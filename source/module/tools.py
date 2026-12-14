@@ -14,7 +14,8 @@ def retry(function):
     async def inner(self, *args, **kwargs):
         if result := await function(self, *args, **kwargs):
             return result
-        for __ in range(self.retry):
+        for attempt in range(self.retry):
+            await sleep(min(1 + attempt, 3))
             if result := await function(self, *args, **kwargs):
                 return result
         return result

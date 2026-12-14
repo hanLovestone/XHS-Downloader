@@ -24,6 +24,12 @@ class Converter:
         "noteData",
     )
 
+    def __init__(self):
+        # 最近一次 run() 的失败原因码，供上层给出更精确的提示。
+        # ""=未失败；"link_invalid"=页面能打开但拿不到作品数据（多为 xsec_token 失效或作品已删除）；
+        # "empty_page"=页面内容为空（多为网络/请求异常）。
+        self.failure_reason = ""
+
     def run(self, content: str) -> dict:
         self.failure_reason = ""
         if not content:

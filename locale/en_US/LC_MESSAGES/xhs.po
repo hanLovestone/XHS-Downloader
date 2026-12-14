@@ -435,6 +435,21 @@ msgstr "Version comparison result is invalid"
 msgid "已启动监听剪贴板模式"
 msgstr "Currently in monitoring clipboard mode"
 
+msgid "缺少 fastapi/uvicorn，远程接收链接功能不可用"
+msgstr "fastapi/uvicorn missing, remote link receiving unavailable"
+
+#, python-brace-format
+msgid "远程接收链接服务已启动，端口 {0}"
+msgstr "Remote link receiver started on port {0}"
+
+#, python-brace-format
+msgid "远程接收链接服务启动失败：{0}"
+msgstr "Remote link receiver failed to start: {0}"
+
+#, python-brace-format
+msgid "远程接收到 {0} 个链接"
+msgstr "Received {0} link(s) remotely"
+
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\GUI\backend.py:513
 msgid "已停止读取剪贴板，队列中的任务继续处理"
 msgstr "Stopped reading clipboard, tasks in queue will continue processing"
@@ -601,18 +616,6 @@ msgstr "Clear finished tasks"
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\GUI\ui_strings.py:60
 msgid "打开下载文件夹"
 msgstr "Open download folder"
-
-msgid "暂停队列"
-msgstr "Pause queue"
-
-msgid "恢复队列"
-msgstr "Resume queue"
-
-msgid "已暂停任务队列，正在下载的作品完成后才会停止"
-msgstr "Queue paused; in-progress downloads will stop only after they finish"
-
-msgid "已恢复任务队列"
-msgstr "Queue resumed"
 
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\GUI\ui_strings.py:61
 msgid "复制当前筛选的作品链接"
@@ -965,18 +968,6 @@ msgid "每次从下载响应中读取并写入临时文件的数据量"
 msgstr ""
 "Amount of data read from download response and written to temporary file "
 "each time"
-
-msgid "单个文件下载间隔"
-msgstr "Per-file download interval"
-
-msgid "每个文件下载完成后等待的时长，用于降低风控风险"
-msgstr "Wait time after each file finishes downloading, to reduce risk-control risk"
-
-msgid "单个作品处理间隔"
-msgstr "Per-note processing interval"
-
-msgid "每个作品处理完成后等待的时长，用于降低风控风险"
-msgstr "Wait time after each note finishes processing, to reduce risk-control risk"
 
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\GUI\ui_strings.py:160
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\TUI\setting.py:235
@@ -1411,3 +1402,81 @@ msgstr "RedNote web cookie, no login required, parameters not set"
 
 #~ msgid "内置 Chrome User Agent"
 #~ msgstr "Chrome User Agent"
+
+
+# ===== 自定义功能翻译（分页/暂停/清除/重载Cookie/失败提示）=====
+
+#, python-brace-format
+msgid "{0} 链接已失效（xsec_token 过期或作品已删除），请重新复制该作品链接"
+msgstr "{0} link expired (xsec_token expired or note deleted), please re-copy the link"
+
+#, python-brace-format
+msgid "{0} 数据为空，疑似 Cookie 失效，正在换用其他 Cookie 重试（{1}/{2}）"
+msgstr "{0} empty data, possibly an invalid Cookie, retrying with another Cookie ({1}/{2})"
+
+msgid "链接已失效（xsec_token 过期或作品已删除），请重新复制链接"
+msgstr "Link expired (xsec_token expired or note deleted), please re-copy the link"
+
+msgid "页面内容为空，可能是网络或请求异常，可稍后重试"
+msgstr "Empty page, possibly a network/request issue, retry later"
+
+msgid "获取作品数据失败"
+msgstr "Failed to retrieve note data"
+
+msgid "清除待下载任务"
+msgstr "Clear pending tasks"
+
+msgid "已清除 {0} 个待下载任务"
+msgstr "Cleared {0} pending tasks"
+
+#, python-brace-format
+msgid "已处理 {0} 个作品，休息 {1} 秒以降低风控风险..."
+msgstr "Processed {0} notes, resting {1}s to reduce risk-control risk..."
+
+msgid "第 {page} / {total} 页，共 {count} 个任务"
+msgstr "Page {page} / {total}, {count} tasks"
+
+msgid "暂停队列"
+msgstr "Pause queue"
+
+msgid "恢复队列"
+msgstr "Resume queue"
+
+msgid "已暂停任务队列，正在下载的作品完成后才会停止"
+msgstr "Queue paused; in-progress downloads will stop only after they finish"
+
+msgid "已恢复任务队列"
+msgstr "Queue resumed"
+
+msgid "可填入多个 Cookie，每行一个，下载时将严格轮流选用；单个失败会自动切换另一个"
+msgstr "Enter one or more Cookies, one per line; they are used strictly in rotation and a failure auto-switches to the next"
+
+msgid "重载 Cookie"
+msgstr "Reload Cookies"
+
+msgid "当前已加载 {count} 个 Cookie"
+msgstr "{count} Cookie(s) loaded"
+
+msgid "单个文件下载间隔"
+msgstr "Per-file download interval"
+
+msgid "每个文件下载完成后等待的时长，用于降低风控风险"
+msgstr "Wait time after each file finishes downloading, to reduce risk-control risk"
+
+msgid "单个作品处理间隔"
+msgstr "Per-note processing interval"
+
+msgid "每个作品处理完成后等待的时长，用于降低风控风险"
+msgstr "Wait time after each note finishes processing, to reduce risk-control risk"
+
+msgid "普通 Cookie (日常下载)"
+msgstr "Regular Cookies (daily downloads)"
+
+msgid "可填入多个普通 Cookie，每行一个，下载大多数作品时将严格轮流选用；单个失败会自动切换同组另一个"
+msgstr "Enter one or more regular Cookies, one per line; they are used strictly round-robin and a failure auto-switches to another in the same pool"
+
+msgid "高级保底 Cookie (失败重试)"
+msgstr "Premium fallback Cookies (failure retry)"
+
+msgid "可填入高权重/高级账号 Cookie，每行一个。普通 Cookie 下载失败的作品，将自动使用本组 Cookie 统一保底重试"
+msgstr "Enter high-trust/premium account Cookies, one per line. Notes that fail with regular Cookies are automatically retried with this pool"
