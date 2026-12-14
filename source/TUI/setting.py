@@ -3,12 +3,30 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Container, ScrollableContainer
 from textual.screen import Screen
-from textual.widgets import Button, Checkbox, Footer, Header, Input, Label, Select
+from textual.widgets import (
+    Button,
+    Checkbox,
+    Footer,
+    Header,
+    Input,
+    Label,
+    RadioButton,
+    RadioSet,
+    Select,
+)
 
 from ..module import IMPERSONATE
 from ..translation import _
 
 __all__ = ["Setting"]
+
+
+class _SegmentedRadioButton(RadioButton):
+    """仅显示标签，保留 RadioSet 的互斥选择和键盘导航。"""
+
+    BUTTON_LEFT = ""
+    BUTTON_INNER = ""
+    BUTTON_RIGHT = ""
 
 
 class Setting(Screen):
@@ -25,6 +43,21 @@ class Setting(Screen):
         self.data = data
 
     def compose(self) -> ComposeResult:
+        album_download_mode = RadioSet(
+            _SegmentedRadioButton(
+                _("图片"),
+                value=self.data["album_download_mode"] == "images",
+                name="images",
+            ),
+            _SegmentedRadioButton(
+                _("视频"),
+                value=self.data["album_download_mode"] == "video",
+                name="video",
+            ),
+            id="album_download_mode",
+            tooltip=_("以图片或视频形式下载图集作品文件"),
+        )
+        album_download_mode.border_title = _("图集作品下载形式")
         yield Header()
         yield ScrollableContainer(
             Label(
@@ -115,6 +148,16 @@ class Setting(Screen):
                 type="integer",
                 id="max_retry",
             ),
+            Label(
+                _("请求数据的间隔时间均值，单位：秒"),
+                classes="params",
+            ),
+            Input(
+                str(self.data["avg_delay"]),
+                placeholder="6.0",
+                type="number",
+                id="avg_delay",
+            ),
             Label(),
             Container(
                 Checkbox(
@@ -166,6 +209,11 @@ class Setting(Screen):
             Label(),
             Container(
                 Checkbox(
+                    _("作品封面下载开关"),
+                    id="cover_download",
+                    value=self.data["cover_download"],
+                ),
+                Checkbox(
                     _("脚本服务器开关"),
                     id="script_server",
                     value=self.data["script_server"],
@@ -175,6 +223,7 @@ class Setting(Screen):
                     id="proxy_download",
                     value=self.data["proxy_download"],
                 ),
+                album_download_mode,
                 classes="horizontal-layout",
             ),
             Container(
@@ -253,6 +302,7 @@ class Setting(Screen):
 
     @on(Button.Pressed, "#save")
     def save_settings(self):
+        album_mode = self.query_one("#album_download_mode", RadioSet).pressed_button
         self.dismiss(
             {
                 "mapping_data": self.data.get("mapping_data", {}),
@@ -265,12 +315,14 @@ class Setting(Screen):
                 "timeout": int(self.query_one("#timeout").value),
                 "chunk": int(self.query_one("#chunk").value),
                 "max_retry": int(self.query_one("#max_retry").value),
+                "avg_delay": float(self.query_one("#avg_delay").value),
                 "record_data": self.query_one("#record_data").value,
                 "image_format": self.query_one("#image_format").value.lower(),
                 "folder_mode": self.query_one("#folder_mode").value,
                 "language": self.query_one("#language").value,
                 "image_download": self.query_one("#image_download").value,
                 "video_download": self.query_one("#video_download").value,
+                "cover_download": self.query_one("#cover_download").value,
                 "live_download": self.query_one("#live_download").value,
                 "download_record": self.query_one("#download_record").value,
                 "author_archive": self.query_one("#author_archive").value,
@@ -278,6 +330,7 @@ class Setting(Screen):
                 "script_server": self.query_one("#script_server").value,
                 "proxy_download": self.query_one("#proxy_download").value,
                 "video_preference": self.query_one("#video_preference").value,
+                "album_download_mode": album_mode.name,
                 "note_format": self.query_one("#note_format").value,
             }
         )

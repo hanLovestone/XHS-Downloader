@@ -6,7 +6,7 @@ from re import compile, sub
 from shutil import move, rmtree
 from typing import TYPE_CHECKING, get_args
 
-from curl_cffi.requests import AsyncSession, BrowserTypeLiteral, get
+from curl_cffi.requests import AsyncSession, BrowserTypeLiteral, Cookies, get
 from curl_cffi.requests.exceptions import RequestException, Timeout
 
 from source.expansion import remove_empty_directories
@@ -23,6 +23,12 @@ __all__ = ["Manager"]
 
 
 class Manager:
+    COOKIE_DOMAINS = (
+        ".xhslink.com",
+        ".xhslink.cn",
+        ".xiaohongshu.com",
+        ".rednote.com",
+    )
     NAME = compile(r"[^\u4e00-\u9fffa-zA-Z0-9-_！？，。；：“”（）《》]")
     NAME_KEYS = (
         "收藏数量",
@@ -62,10 +68,12 @@ class Manager:
         retry: int,
         file_delay: int,
         note_interval: int,
+        avg_delay: float,
         record_data: bool,
         image_format: str,
         image_download: bool,
         video_download: bool,
+        cover_download: bool,
         live_download: bool,
         video_preference: str,
         download_record: bool,
@@ -76,6 +84,7 @@ class Manager:
         note_format: str,
         cleaner: "Cleaner",
         print_object,
+        album_download_mode: str = "images",
     ):
         self.print = print_object
         self.root = root
@@ -89,6 +98,7 @@ class Manager:
         self.retry = self.__check_integer(retry, 5, 0)
         self.file_delay = self.__check_integer(file_delay, 5, 0)
         self.note_interval = self.__check_integer(note_interval, 8, 0)
+        self.avg_delay = self.__check_float(avg_delay, 6.0, 0.1)
         self.chunk = self.__check_integer(chunk, 2 * 1024 * 1024, 1024 * 1024)
         self.name_format = self.__check_name_format(name_format)
         self.record_data = self.check_bool(record_data, False)
@@ -127,6 +137,8 @@ class Manager:
         )
         self.image_download = self.check_bool(image_download, True)
         self.video_download = self.check_bool(video_download, True)
+        self.album_download_mode = self.check_album_download_mode(album_download_mode)
+        self.cover_download = self.check_bool(cover_download, False)
         self.video_preference = self.check_video_preference(video_preference)
         self.live_download = self.check_bool(live_download, True)
         self.author_archive = self.check_bool(author_archive, False)
@@ -209,11 +221,24 @@ class Manager:
         return value if isinstance(value, bool) else default
 
     @staticmethod
+    def check_album_download_mode(value: str) -> str:
+        return value if value in ("images", "video") else "images"
+
+    @staticmethod
     def __check_integer(value: int, default: int, minimum: int) -> int:
         """将配置中的整数参数限制在下载器可接受的范围内。"""
 
         try:
             return max(minimum, value)
+        except (TypeError, ValueError):
+            return default
+
+    @staticmethod
+    def __check_float(value: float, default: float, minimum: float) -> float:
+        """将配置中的浮点数参数限制在下载器可接受的范围内。"""
+
+        try:
+            return max(minimum, float(value))
         except (TypeError, ValueError):
             return default
 
@@ -375,3 +400,18 @@ class Manager:
         if base <= 0:
             return 0.0
         return base + uniform(1, 3)
+
+    @classmethod
+    def cookie_str_to_cookies(cls, cookie_str: str) -> Cookies:
+        values = cls.cookie_str_to_dict(cookie_str)
+        cookies = Cookies()
+        for domain in cls.COOKIE_DOMAINS:
+            for name, value in values.items():
+                cookies.set(
+                    name,
+                    value,
+                    domain=domain,
+                    path="/",
+                    secure=True,
+                )
+        return cookies

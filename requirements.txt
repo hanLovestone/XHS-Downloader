@@ -4,27 +4,23 @@ aiofiles==25.1.0
     # via xhs-downloader (pyproject.toml)
 aiosqlite==0.22.1
     # via xhs-downloader (pyproject.toml)
-click==8.5.0
+click==8.5.1
     # via xhs-downloader (pyproject.toml)
-curl-cffi==0.16.2
+curl-cffi==0.17.0
     # via xhs-downloader (pyproject.toml)
-emoji==2.15.0
+emoji==2.16.0
     # via xhs-downloader (pyproject.toml)
-fastapi==0.141.1
+fastapi==0.165.2
     # via xhs-downloader (pyproject.toml)
-fastmcp>=3.4.7
-    # via xhs-downloader (pyproject.toml)
-lxml==6.1.2
+lxml==6.2.1
     # via xhs-downloader (pyproject.toml)
 pyperclip==1.11.0
     # via xhs-downloader (pyproject.toml)
-pywebview>=6.2.1
-    # via xhs-downloader (pyproject.toml)
-pyyaml==6.0.3
+pywebview==6.2.1
     # via xhs-downloader (pyproject.toml)
 textual==8.2.8
     # via xhs-downloader (pyproject.toml)
-uvicorn==0.52.4
+uvicorn==0.55.0
     # via xhs-downloader (pyproject.toml)
-websockets==17.1
+websockets==17.4
     # via xhs-downloader (pyproject.toml)

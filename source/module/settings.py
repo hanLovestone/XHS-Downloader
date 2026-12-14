@@ -20,6 +20,7 @@ class Settings:
         "proxy": None,  # 代理设置
         "proxy_download": False,  # 下载文件时使用网络代理
         "timeout": 10,  # 超时时间(秒)
+        "avg_delay": 6.0,  # 请求数据的间隔时间均值(秒)
         "chunk": 1024 * 1024 * 2,  # 下载块大小(字节)
         "max_retry": 5,  # 最大重试次数
         "file_delay": 5,  # 单个文件下载完成后的间隔(秒)，用于降低风控风险
@@ -28,6 +29,8 @@ class Settings:
         "image_format": "JPEG",  # 图文作品格式
         "image_download": True,  # 是否下载图文
         "video_download": True,  # 是否下载视频
+        "album_download_mode": "images",  # 图集作品下载形式
+        "cover_download": False,  # 是否下载作品封面
         "live_download": False,  # 是否下载动图
         "video_preference": "resolution",  # 视频文件偏好
         "folder_mode": False,  # 文件夹归档模式

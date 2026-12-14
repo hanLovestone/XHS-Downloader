@@ -16,9 +16,9 @@ from types import SimpleNamespace
 from typing import Annotated, Awaitable, Callable
 from urllib.parse import urlparse
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
-from fastmcp import FastMCP
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 from pyperclip import copy, paste
 from rich import print
@@ -56,6 +56,7 @@ from ..module import (
     get_logger,
     logging,
 )
+from ..module.auth import generate_auth_token, verify_auth_token
 from ..translation import _, switch_language
 from .download import Download
 from .explore import Explore
@@ -85,12 +86,14 @@ def data_cache(function):
         if self.manager.record_data:
             download = data["下载地址"]
             lives = data["动图地址"]
+            cover = data.get("封面地址")
             await function(
                 self,
                 data,
             )
             data["下载地址"] = download
             data["动图地址"] = lives
+            data["封面地址"] = cover
 
     return inner
 
@@ -113,18 +116,16 @@ class XHS:
     VERSION_MINOR = VERSION_MINOR
     VERSION_BETA = VERSION_BETA
     LINK_XHS = compile(r"(?:https?://)?www\.xiaohongshu\.com/explore/\S+")
-    LINK_RN = compile(r"(?:https?://)?www\.rednote\.com/explore/\S+")
-    USER_XHS = compile(
-        r"(?:https?://)?www\.xiaohongshu\.com/user/profile/[a-z0-9]+/\S+"
+    USER = compile(
+        r"(?:https?://)?www\.(?:xiaohongshu|rednote)\.com/user/profile/[a-z0-9]+/\S+"
     )
-    USER_RN = compile(r"(?:https?://)?www\.rednote\.com/user/profile/[a-z0-9]+/\S+")
-    SHARE_XHS = compile(r"(?:https?://)?www\.xiaohongshu\.com/discovery/item/\S+")
-    SHARE_RN = compile(r"(?:https?://)?www\.rednote\.com/discovery/item/\S+")
+    SHARE = compile(
+        r"(?:https?://)?www\.(?:xiaohongshu|rednote)\.com/discovery/item/\S+"
+    )
     SHORT = compile(
         r"(?:https?://)?xhslink\.(?:com|cn)/[^\s\"<>\\^`{|}，。；！？、【】《》]+"
     )
-    ID = compile(r"(?:explore|item)/(\S+)?\?")
-    ID_USER = compile(r"user/profile/[a-z0-9]+/(\S+)?\?")
+    ID = compile(r"(?:explore|item|user/profile/[a-z0-9]+)/(\S+)?\?")
     __INSTANCE = None
     CLEANER = Cleaner()
 
@@ -148,10 +149,12 @@ class XHS:
         max_retry=5,
         file_delay=5,
         note_interval=8,
+        avg_delay: float | int = 6.0,
         record_data=False,
         image_format="JPEG",
         image_download=True,
         video_download=True,
+        cover_download=False,
         live_download=False,
         video_preference="resolution",
         folder_mode=False,
@@ -164,6 +167,7 @@ class XHS:
         note_format: str = "",
         script_host="0.0.0.0",
         script_port=5558,
+        album_download_mode="images",
         **kwargs,
     ):
         switch_language(language)
@@ -183,10 +187,12 @@ class XHS:
             max_retry,
             file_delay,
             note_interval,
+            avg_delay,
             record_data,
             image_format,
             image_download,
             video_download,
+            cover_download,
             live_download,
             video_preference,
             download_record,
@@ -197,6 +203,7 @@ class XHS:
             note_format,
             self.CLEANER,
             self.print,
+            album_download_mode=album_download_mode,
         )
         self.mapping_data = mapping_data or {}
         self.map_recorder = MapRecorder(
@@ -223,9 +230,13 @@ class XHS:
         )
 
     def __extract_image(self, container: dict, data: Namespace):
-        container["下载地址"], container["动图地址"] = self.image.get_image_link(
-            data, self.manager.image_format
-        )
+        links, lives = self.image.get_image_link(data, self.manager.image_format)
+        if container["作品类型"] == _("图集"):
+            container["封面地址"] = links[0] if links else None
+            links, lives = links[1:], lives[1:]
+        else:
+            container["封面地址"] = None
+        container["下载地址"], container["动图地址"] = links, lives
 
     def __extract_video(
         self,
@@ -239,6 +250,8 @@ class XHS:
         container["动图地址"] = [
             None,
         ]
+        link, _ = self.image.get_image_link(data, self.manager.image_format)
+        container["封面地址"] = link[0] if link else None
 
     async def __download_files(
         self,
@@ -264,6 +277,7 @@ class XHS:
                 filename,
                 container["作品类型"],
                 container["时间戳"],
+                container["封面地址"],
                 progress=progress_callback,
                 task_id=task_id,
             )
@@ -291,6 +305,8 @@ class XHS:
         data["下载地址"] = " ".join(data["下载地址"])
         data["动图地址"] = " ".join(i or "NaN" for i in data["动图地址"])
         data.pop("时间戳", None)
+        # 数据库表结构固定，封面地址不入库，由 data_cache 装饰器在记录后恢复
+        data.pop("封面地址", None)
         await self.data_recorder.add(**data)
 
     async def __add_record(
@@ -419,17 +435,11 @@ class XHS:
                     False,
                     proxy=proxy,
                 )
-            if u := self.SHARE_XHS.search(i):
-                urls.append(u.group())
-            elif u := self.SHARE_RN.search(i):
+            if u := self.SHARE.search(i):
                 urls.append(u.group())
             elif u := self.LINK_XHS.search(i):
                 urls.append(u.group())
-            elif u := self.LINK_RN.search(i):
-                urls.append(u.group())
-            elif u := self.USER_XHS.search(i):
-                urls.append(u.group())
-            elif u := self.USER_RN.search(i):
+            elif u := self.USER.search(i):
                 urls.append(u.group())
         return urls
 
@@ -437,8 +447,6 @@ class XHS:
         ids = []
         for i in links:
             if j := self.ID.search(i):
-                ids.append(j.group(1))
-            elif j := self.ID_USER.search(i):
                 ids.append(j.group(1))
         return ids
 
@@ -504,12 +512,10 @@ class XHS:
         progress_callback: Callable[[dict], None] | None = None,
         task_id: str | None = None,
     ):
-        if data["作品类型"] == _("视频"):
+        download_type = self.downloader.get_download_type(data["作品类型"])
+        if download_type == _("视频"):
             self.__extract_video(data, namespace)
-        elif data["作品类型"] in {
-            _("图文"),
-            _("图集"),
-        }:
+        elif download_type == _("图文"):
             self.__extract_image(data, namespace)
         else:
             self.logging(_("未知的作品类型：{0}").format(id_), WARNING)
@@ -792,6 +798,7 @@ class XHS:
         port=5556,
         log_level="info",
     ):
+        print(_("鉴权令牌: {}").format(generate_auth_token()))
         api = FastAPI(
             debug=self.VERSION_BETA,
             title="XHS-Downloader",
@@ -811,6 +818,8 @@ class XHS:
         self,
         server: FastAPI,
     ):
+        bearer = HTTPBearer(auto_error=False)
+
         @server.get(
             "/",
             summary=_("跳转至项目 GitHub 仓库"),
@@ -838,7 +847,13 @@ class XHS:
             tags=["API"],
             response_model=ExtractData,
         )
-        async def handle(extract: ExtractParams):
+        async def handle(
+            extract: ExtractParams,
+            credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+        ):
+            token = credentials.credentials if credentials else None
+            if not verify_auth_token(token):
+                raise HTTPException(status_code=403)
             data = None
             url = await self.extract_links(
                 extract.url,
@@ -867,6 +882,28 @@ class XHS:
         port=5556,
         log_level="INFO",
     ):
+        try:
+            from fastmcp import FastMCP
+            from fastmcp.server.auth import AccessToken, TokenVerifier
+        except ImportError:
+            print(
+                _(
+                    '未安装 fastmcp 模块，请运行 pip install "fastmcp>=4.1.0" 或 uv sync --no-dev --extra mcp 后重新运行！'
+                )
+            )
+            return
+
+        class _TokenVerifier(TokenVerifier):
+            async def verify_token(self, token: str) -> AccessToken | None:
+                if not verify_auth_token(token):
+                    return None
+                return AccessToken(
+                    token=token,
+                    client_id="XHS-Downloader",
+                    scopes=[],
+                )
+
+        print(_("鉴权令牌: {}").format(generate_auth_token()))
         mcp = FastMCP(
             "XHS-Downloader",
             instructions=dedent("""
@@ -875,7 +912,9 @@ class XHS:
                 支持的作品链接格式：
                 - https://www.xiaohongshu.com/explore/...
                 - https://www.xiaohongshu.com/discovery/item/...
+                - https://www.rednote.com/discovery/item/...
                 - https://xhslink.com/...
+                - https://xhslink.cn/...
                 
                 get_detail_data
                 功能：输入小红书作品链接，返回该作品的信息数据，不会下载文件。
@@ -896,6 +935,7 @@ class XHS:
                 - data：作品信息数据，不需要返回作品信息数据时固定为 None
                 """),
             version=__VERSION__,
+            auth=_TokenVerifier(),
         )
 
         @mcp.tool(
@@ -907,7 +947,9 @@ class XHS:
                 url（必填）：小红书作品链接，格式如：
                 - https://www.xiaohongshu.com/explore/...
                 - https://www.xiaohongshu.com/discovery/item/...
+                - https://www.rednote.com/discovery/item/...
                 - https://xhslink.com/...
+                - https://xhslink.cn/...
                 
                 返回：
                 - message：结果提示
@@ -948,7 +990,9 @@ class XHS:
                 url（必填）：小红书作品链接，格式如：
                 - https://www.xiaohongshu.com/explore/...
                 - https://www.xiaohongshu.com/discovery/item/...
+                - https://www.rednote.com/discovery/item/...
                 - https://xhslink.com/...
+                - https://xhslink.cn/...
                 index（选填）：根据用户指定的图片序号（如用户说“下载第1和第3张”时，index应为 [1, 3]），生成由所需图片序号组成的列表；如果用户未指定序号，则该字段为 None
                 return_data（可选）：是否返回作品信息数据；如需返回作品信息数据，设置此参数为 true，默认值为 false
                 

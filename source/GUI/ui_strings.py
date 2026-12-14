@@ -60,6 +60,7 @@ def get_ui_messages() -> dict[str, str]:
         "queue.open_folder": _("打开下载文件夹"),
         "queue.pause": _("暂停队列"),
         "queue.resume": _("恢复队列"),
+        "queue.copy_links": _("复制当前筛选的作品链接"),
         "queue.pending": _("待处理"),
         "queue.processing": _("处理中"),
         "queue.success": _("成功"),
@@ -106,6 +107,14 @@ def get_ui_messages() -> dict[str, str]:
         "settings.image_download_help": _("关闭后，跳过下载图文和图集作品文件"),
         "settings.video_download": _("视频作品下载开关"),
         "settings.video_download_help": _("关闭后，跳过下载视频作品文件"),
+        "settings.album_download_mode": _("图集作品下载形式"),
+        "settings.album_download_mode_help": _("以图片或视频形式下载图集作品文件"),
+        "settings.album_download_mode_images": _("图片"),
+        "settings.album_download_mode_video": _("视频"),
+        "settings.cover_download": _("作品封面下载开关"),
+        "settings.cover_download_help": _(
+            "开启后，下载视频和图集作品的封面图片，图片格式与图文作品下载格式一致"
+        ),
         "settings.live_download": _("动态图片下载开关"),
         "settings.live_download_help": _(
             "关闭后，跳过下载图文和图集作品的动态图片文件，需同时开启图文作品下载"
@@ -144,6 +153,10 @@ def get_ui_messages() -> dict[str, str]:
         "settings.second": _("秒"),
         "settings.retry": _("请求数据失败时，重试的最大次数"),
         "settings.times": _("次"),
+        "settings.avg_delay": _("请求数据的间隔时间均值"),
+        "settings.avg_delay_help": _(
+            "每次请求数据前的等待时间均值，用于避免请求过于频繁"
+        ),
         "settings.chunk": _("下载数据块大小"),
         "settings.byte": _("字节"),
         "settings.chunk_help": _("每次从下载响应中读取并写入临时文件的数据量"),
@@ -191,6 +204,8 @@ def get_ui_messages() -> dict[str, str]:
         "toast.language_load_failed": _("语言文件加载失败"),
         "toast.operation_failed": _("操作失败"),
         "toast.no_supported_link": _("提取小红书作品链接失败"),
+        "toast.links_copied": _("已复制 {0} 个链接"),
+        "toast.no_links_to_copy": _("当前筛选下没有作品"),
         "name.drag_disable": _("拖动调整顺序，点击停用"),
         "name.drag_enable": _("拖动或点击启用"),
     }

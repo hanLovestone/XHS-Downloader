@@ -1,9 +1,8 @@
 import logging
-from re import compile
+from json import JSONDecodeError, loads
 from typing import Union
 
 from lxml.etree import HTML
-from yaml import safe_load
 
 __all__ = ["Converter"]
 
@@ -12,8 +11,6 @@ _logger = logging.getLogger("xhs_downloader")
 
 
 class Converter:
-    YAML_ILLEGAL = compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-    NEW_SET = compile(r"new Set\((\[[^\]]*\])\)")
     INITIAL_STATE = "//script/text()"
     PC_KEYS_LINK = (
         "note",
@@ -28,12 +25,15 @@ class Converter:
     )
 
     def run(self, content: str) -> dict:
+        self.failure_reason = ""
         if not content:
+            self.failure_reason = "empty_page"
             _logger.warning("[Converter] 页面内容为空")
             return {}
         
         # 检查是否包含 __INITIAL_STATE__
         if "window.__INITIAL_STATE__" not in content:
+            self.failure_reason = "link_invalid"
             _logger.warning(f"[Converter] 页面不包含 __INITIAL_STATE__ | 页面长度: {len(content)}")
             # 记录页面标题或前200字符，帮助诊断
             if "<title>" in content:
@@ -44,8 +44,16 @@ class Converter:
             _logger.debug(f"[Converter] 页面前200字符: {content[:200]}")
             return {}
         
-        result = self._filter_object(self._convert_object(self._extract_object(content)))
+        try:
+            result = self._filter_object(self._convert_object(self._extract_object(content)))
+        except JSONDecodeError as error:
+            # 页面数据格式变化会导致解析失败；记录异常而不是向上抛，
+            # 避免被 GUI 层吞掉后表现为“无声失败”。
+            self.failure_reason = "parse_error"
+            _logger.error(f"[Converter] __INITIAL_STATE__ 解析失败: {error}")
+            return {}
         if not result:
+            self.failure_reason = "link_invalid"
             _logger.warning(f"[Converter] 提取 __INITIAL_STATE__ 后数据为空 | 页面长度: {len(content)}")
         return result
 
@@ -58,10 +66,15 @@ class Converter:
 
     @classmethod
     def _convert_object(cls, text: str) -> dict:
-        cleaned = cls.YAML_ILLEGAL.sub("", text.lstrip("window.__INITIAL_STATE__="))
-        cleaned = cleaned.replace("new Map([])", "[]").replace("undefined", "null")
-        cleaned = cls.NEW_SET.sub(r"\1", cleaned)
-        return safe_load(cleaned)
+        if not text:
+            return {}
+        cleaned = text.removeprefix("window.__INITIAL_STATE__=")
+        cleaned = (
+            cleaned.replace("new Map([])", "[]")
+            .replace("new Set([])", "[]")
+            .replace(":undefined", ":null")
+        )
+        return loads(cleaned, strict=False)
 
     @classmethod
     def _filter_object(cls, data: dict) -> dict:

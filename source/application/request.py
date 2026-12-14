@@ -57,7 +57,7 @@ class Html:
                 proxy=proxy,
                 **kwargs,
             )
-            await sleep_time()
+            await sleep_time(self.manager.avg_delay)
             response.raise_for_status()
             self.manager.logger.debug(f"[HTTP成功] {url[:80]} | 状态码: {response.status_code}")
             return response.text if content else str(response.url)

@@ -2,7 +2,9 @@
 <img src="static/XHS-Downloader.png" alt="XHS-Downloader" height="256" width="256"><br>
 <h1>XHS-Downloader</h1>
 <p>简体中文 | <a href="README_EN.md">English</a></p>
-<a href="https://trendshift.io/repositories/5435" target="_blank"><img src="https://trendshift.io/api/badge/repositories/5435" alt="JoeanAmier%2FXHS-Downloader | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+<a href="https://www.star-history.com/joeanamier/xhs-downloader">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /></picture>
+ </a>
 <br>
 <img alt="GitHub" src="https://img.shields.io/github/license/JoeanAmier/XHS-Downloader?style=flat-square">
 <img alt="GitHub forks" src="https://img.shields.io/github/forks/JoeanAmier/XHS-Downloader?style=flat-square&color=55efc4">
@@ -13,7 +15,7 @@
 <img alt="Static Badge" src="https://img.shields.io/badge/Python-≥3.12-b8e994?style=flat-square&logo=python&labelColor=3dc1d3">
 <img alt="Static Badge" src="https://img.shields.io/badge/UserScript-ffec3d?style=flat-square&logo=tampermonkey&logoColor=%2300485B">
 <img src="https://img.shields.io/badge/Sourcery-enabled-884898?style=flat-square&color=1890ff" alt="">
-<img alt="Static Badge" src="https://img.shields.io/badge/Docker-badc58?style=flat-square&logo=docker">
+<img alt="Docker Pulls" src="https://img.shields.io/docker/pulls/joeanamier/xhs-downloader?style=flat-square&color=badc58">
 <img alt="GitHub all releases" src="https://img.shields.io/github/downloads/JoeanAmier/XHS-Downloader/total?style=flat-square&color=ffdd59">
 <br>
 <p>🔥 <b>小红书（XiaoHongShu、RedNote）链接提取/作品采集工具！</b></p>
@@ -21,11 +23,12 @@
 <hr>
 <h1>📑 项目功能</h1>
 <details>
-<summary>项目程序与用户脚本功能清单（点击展开）</summary>
+<summary>项目程序与用户脚本功能清单，快速了解项目能力（点击展开）</summary>
 <ul><b>程序功能</b>
 <li>✅ 采集小红书作品信息</li>
 <li>✅ 提取小红书作品下载地址</li>
 <li>✅ 下载小红书作品文件</li>
+<li>✅ 下载视频作品封面文件</li>
 <li>✅ 下载小红书 livePhoto 文件</li>
 <li>✅ 自动跳过已下载的作品文件</li>
 <li>✅ 作品文件完整性处理机制</li>
@@ -39,6 +42,7 @@
 <li>✅ 自定义文件名称格式</li> 
 <li>✅ 支持 API 调用功能</li>
 <li>✅ 支持 MCP 调用功能</li>
+<li>✅ 支持 API、MCP 和用户脚本鉴权</li>
 <li>✅ 支持文件断点续传下载</li>
 <li>✅ 智能识别作品文件类型</li>
 <li>✅ 支持设置作者备注</li>
@@ -57,22 +61,23 @@
 </details>
 <h1>📸 程序截图</h1>
 <p><a href="https://www.bilibili.com/video/BV1Rv8z62Ebx/">前往 bilibili 观看演示</a>；<a href="https://youtu.be/1WBKuLlOeNw">前往 YouTube 观看演示</a></p>
+<p><b>GUI 界面截图</b></p>
 <img src="static/screenshot/程序运行截图CN1.png" alt="">
 <hr>
+<p><b>TUI 界面截图</b>（模式命令：<code>python .\main.py TUI</code>）</p>
 <img src="static/screenshot/程序运行截图CN2.png" alt="">
-<hr>
-<img src="static/screenshot/程序运行截图CN3.png" alt="">
 <h1>🔗 支持链接</h1>
 <ul>
 <li><code>https://www.xiaohongshu.com/explore/作品ID?xsec_token=XXX</code></li>
 <li><code>https://www.xiaohongshu.com/discovery/item/作品ID?xsec_token=XXX</code></li>
+<li><code>https://www.rednote.com/discovery/item/作品ID?xsec_token=XXX</code></li>
 <li><code>https://www.xiaohongshu.com/user/profile/作者ID/作品ID?xsec_token=XXX</code></li>
+<li><code>https://www.rednote.com/user/profile/作者ID/作品ID?xsec_token=XXX</code></li>
 <li><code>https://xhslink.com/分享码</code></li>
+<li><code>https://xhslink.cn/分享码</code></li>
 <br/>
 <p><b>支持单次输入多个作品链接，链接之间使用空格分隔；程序会自动提取有效链接，无需额外处理！</b></p>
 </ul>
-<h1>🪟 关于终端</h1>
-<p>⭐ 推荐使用 <a href="https://learn.microsoft.com/zh-cn/windows/terminal/install">Windows 终端</a> （Windows 11 默认终端）运行程序以便获得最佳显示效果！</p>
 <h1>🥣 使用方法</h1>
 <p>如果仅需下载作品文件，建议选择 <b>程序运行</b> 或 <b>Docker 运行</b>；如果有其他需求，建议选择 <b>源码运行</b>！</p>
 <p>⚠️ Cookie 配置为非强制项；如遇功能异常，建议配置或更新 Cookie 后再次尝试！</p>
@@ -125,9 +130,14 @@
 </ol>
 <p>Docker 运行项目时不支持 <b>命令行调用模式</b>，无法使用 <b>读取剪贴板</b> 与 <b>监听剪贴板</b> 功能，可以正常粘贴内容，其他功能如有异常请反馈！</p>
 <h1>🛠 命令行模式</h1>
-<p>项目支持命令行运行模式，若想要下载图文作品的部分图片，可以使用此模式设置需要下载的图片序号！</p>
+<details>
+<summary>命令行模式说明，适合习惯命令行操作或需要脚本化调用的用户（点击展开）</summary>
+<p>项目支持命令行运行模式，可通过命令行参数直接下载作品文件，也可以设置需要下载的图片序号！</p>
 <p><strong>注意：</strong>未设置 <code>--index</code> 参数时，支持传入多个作品链接，全部链接需要使用引号包围，链接之间使用空格分隔；已设置 <code>--index</code> 参数时，不支持传入多个作品链接，即使传入多个作品链接，程序仅处理首个作品链接！</p>
 <p><code>bool</code> 类型参数支持使用 <code>true</code>、<code>false</code>、<code>1</code>、<code>0</code>、<code>yes</code>、<code>no</code>、<code>on</code> 或 <code>off</code>（不区分大小写）来设置。</p>
+<h2 id="auth-token">生成鉴权令牌</h2>
+<pre>python .\main.py token</pre>
+<p>使用 <code>uv</code> 时可以运行 <code>uv run main.py token</code> 获取鉴权令牌。</p>
 <h2>从浏览器读取 Cookie</h2>
 <p>该功能已失效，请参考 <a href="#cookie">获取 Cookie</a> 教程！</p>
 <p><del>可以使用命令行实现 <b>从浏览器读取 Cookie 并写入配置文件！</b></del></p>
@@ -137,11 +147,18 @@
 <img src="static/screenshot/命令行模式截图CN1.png" alt="">
 <hr>
 <img src="static/screenshot/命令行模式截图CN2.png" alt="">
+</details>
 <h1>🖥 服务器模式</h1>
 <p>服务器模式包含 API 模式和 MCP 模式！</p>
+<h2>鉴权令牌</h2>
+<p>API 和 MCP 模式启动时会在终端输出鉴权令牌。</p>
+<p>令牌默认永久有效，请勿公开。令牌与当前项目的 <code>Volume/auth_secret.key</code> 文件绑定；如需更换令牌，可以删除该文件，程序下次启动或生成令牌时会自动创建新的密钥，旧令牌随即失效。</p>
 <h2>API 模式</h2>
+<details>
+<summary>API 模式说明，适合需要调用接口获取作品数据或下载文件的开发者（点击展开）</summary>
 <p><b>启动：</b>运行命令：<code>python .\main.py api</code></p>
 <p><b>关闭：</b>按下 <code>Ctrl</code> + <code>C</code> 关闭服务器</p>
+<p>调用业务接口时必须在请求头中携带 <code>Authorization: Bearer &lt;令牌&gt;</code>，未携带或令牌无效时返回 <code>403</code>。在 <code>/docs</code> 页面中点击右上角 <code>Authorize</code>，输入令牌即可调试接口。</p>
 <p>访问 <code>http://127.0.0.1:5556/docs</code> 或者 <code>http://127.0.0.1:5556/redoc</code>；你会看到自动生成的交互式 API 文档！</p>
 <p><b>请求接口：</b><code>/xhs/detail</code></p>
 <p><b>请求方法：</b><code>POST</code></p>
@@ -210,21 +227,36 @@ async def example_api():
         ],
         "proxy": "http://127.0.0.1:10808",
     }
-    response = post(server, json=data, timeout=10)
+    token = "API 模式启动时输出的鉴权令牌"
+    headers = {"Authorization": f"Bearer {token}"}
+    response = post(server, json=data, headers=headers, timeout=10)
     print(response.json())
 </pre>
+</details>
 <h2>MCP 模式</h2>
+<details>
+<summary>MCP 模式说明，适合需要启动 MCP 服务接入 AI 助手等工具的开发者（点击展开）</summary>
+<p>MCP 模式为可选功能，源码运行时需额外安装 <code>fastmcp</code> 库，参考命令：<code>pip install "fastmcp&gt;=4.2.7"</code> 或 <code>uv sync --no-dev --extra mcp</code></p>
 <p><b>启动：</b>运行命令：<code>python .\main.py mcp</code></p>
 <p><b>关闭：</b>按下 <code>Ctrl</code> + <code>C</code> 关闭服务器</p>
+<p>调用 MCP 的 HTTP 接口时，客户端必须在请求头中携带 <code>Authorization: Bearer &lt;令牌&gt;</code>；未携带或令牌无效时请求会被拒绝。</p>
 <h3>MCP 配置示例</h3>
 
 [//]: # (<h4>STDIO</h4>)
 <h4>Streamable HTTP</h4>
-<p><b>MCP URL：</b><code>http://127.0.0.1:5556/mcp/</code></p>
+<p><b>MCP URL：</b><code>http://127.0.0.1:5556/mcp</code></p>
+<pre>{
+  "mcpServers": {
+    "XHS-Downloader": {
+      "url": "http://127.0.0.1:5556/mcp",
+      "headers": {
+        "Authorization": "Bearer &lt;鉴权令牌&gt;"
+      }
+    }
+  }
+}</pre>
 <img src="static/screenshot/MCP配置示例.png" alt="MCP配置示例">
 <h3>MCP 调用示例</h3>
-<details>
-<summary>MCP 功能及调用示例（点击展开）</summary>
 <h4><strong>获取小红书作品信息</strong></h4>
 <img src="static/screenshot/MCP获取数据.png" alt="MCP获取数据">
 <hr>
@@ -245,7 +277,7 @@ async def example_api():
 </ul>
 <h1 id="user-scripts">🕹 用户脚本</h1>
 <p>如果您的浏览器安装了 <a href="https://www.tampermonkey.net/">Tampermonkey</a> 浏览器扩展程序，可以使用用户脚本体验项目功能！</p>
-<p>用户脚本链接（右键单击复制链接）：<a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/master/static/XHS-Downloader.js">master 分支</a>、<a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/develop/static/XHS-Downloader.js">develop 分支</a></p>
+<p>用户脚本链接（右键单击复制链接）：<a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/master/static/XHS-Downloader.js">master 分支</a>、<a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/develop/static/XHS-Downloader.js">develop 分支</a>、<a href="https://cdn.jsdelivr.net/gh/JoeanAmier/XHS-Downloader@master/static/XHS-Downloader.js">master 分支（jsDelivr）</a>、<a href="https://cdn.jsdelivr.net/gh/JoeanAmier/XHS-Downloader@develop/static/XHS-Downloader.js">develop 分支（jsDelivr）</a></p>
 <img src="static/screenshot/脚本安装教程.png" alt="">
 <hr>
 <details>
@@ -262,27 +294,42 @@ async def example_api():
 <p><b>修改用户脚本语言</b></p>
 <img src="static/screenshot/脚本切换语言.png" alt="切换语言">
 <h2>🌏 连接服务器</h2>
+<details>
+<summary>连接服务器说明，适合需要通过用户脚本向主程序推送下载任务的用户（点击展开）</summary>
 <p>⭐ 本项目支持通过浏览器用户脚本与主程序联动，实现一键推送下载任务。</p>
 <ul><b>功能说明：</b>
 <li>在项目程序的配置文件中，需要将 <code>script_server</code> 参数设置为 <code>true</code></li>
 <li>保持项目程序在后台运行，它将作为服务器，接收用户脚本的指令（TUI、MCP 和 API 模式均支持）</li>
+<li>首次配置或令牌更换时，在用户脚本设置中填写鉴权令牌；参考 <a href="#auth-token">CLI 章节的生成鉴权令牌说明</a></li>
 <li>当您在浏览器中访问作品页面时，点击用户脚本菜单中的 <code>推送下载任务</code> 选项</li>
 <li>用户脚本会将下载任务发送给项目程序，由项目程序负责处理和下载文件</li>
 </ul>
+<p>⭐ 用户脚本与程序联动下载的完整图文教程，请查阅 <a href="static/UserScript-Linked-Download-Tutorial.md">用户脚本与程序联动下载教程</a> 或 <a href="https://mp.weixin.qq.com/s/XOnT1P4AWxZn9rBHsRQFdA">微信文章</a>！</p>
+<h3 id="chrome-device-access-permission">Chrome 设备访问权限</h3>
+<p>以下以 Chrome 为例，其他浏览器的权限名称和设置入口可能不同。</p>
+<p>用户脚本连接项目程序时，Chrome 可能会请求授予访问“此设备上的其他应用和服务”的权限。出现提示时，请选择“允许”。</p>
+<img src="static/screenshot/浏览器权限提示.png" alt="Chrome 询问是否允许小红书访问此设备上的其他应用和服务">
+<hr>
+<p>浏览器会记住权限选择，用户脚本无法强制再次显示提示。若未出现提示或此前已选择“禁止”，请按以下步骤修改：</p>
+<ol>
+<li>打开小红书页面，点击地址栏左侧的网站图标，再点击“网站设置”。<br>
+<img src="static/screenshot/网站权限设置.png" alt="Chrome 地址栏网站菜单中的网站设置入口"></li>
+<li>找到“设备上的应用”，将它改为“允许”。<br>
+<img src="static/screenshot/浏览器网站设置.png" alt="Chrome 网站设置中的设备上的应用权限"></li>
+<li>回到小红书页面并刷新。</li>
+</ol>
+</details>
 <h2>📜 脚本说明</h2>
 <ul>
 <li>下载小红书作品文件时，脚本需要花费时间处理文件，请等待片刻，请勿多次点击下载按钮</li>
-<li>提取账号发布、收藏、点赞、专辑作品链接时，脚本可以自动滚动页面直至加载全部作品</li>
-<li>提取推荐作品链接、搜索作品、用户链接时，脚本可以自动滚动指定次数加载更多内容，默认滚动次数：50 次</li>
-<li>自动滚动页面功能默认关闭；用户可以自由开启，并修改滚动页面次数，修改后立即生效</li>
-<li>如果未开启自动滚动页面功能，用户需要手动滚动页面以便加载更多内容后再进行其他操作</li>
 <li>支持作品文件打包下载；该功能默认开启，多个文件的作品将会以压缩包格式下载</li>
 <li>向服务器推送下载任务时，文件格式、名称规则等设置以服务器配置文件中的设置为准</li>
 <li>使用全局代理工具可能会导致脚本下载文件失败，如有异常，请尝试关闭代理工具，必要时向作者反馈</li>
 <li>XHS-Downloader 用户脚本仅实现可见即可得的数据采集功能，无任何收费功能和破解功能</li>
 </ul>
-<p><strong>自动滚动页面功能代码已重构，该功能默认关闭！启用该功能可能会被小红书检测为自动化操作，从而导致账号受到风控或封禁风险！</strong></p>
 <h1>💻 二次开发</h1>
+<details>
+<summary>二次开发代码示例，适合基于项目进行二次开发的开发者（点击展开）</summary>
 <p>如果有其他需求，可以根据 <code>example.py</code> 的注释提示进行代码调用或修改！</p>
 <pre>
 async def example():
@@ -300,11 +347,14 @@ async def example():
     timeout = 5  # 请求数据超时限制，单位：秒
     chunk = 1024 * 1024 * 10  # 下载文件时，每次从服务器获取的数据块大小，单位：字节
     max_retry = 2  # 请求数据失败时，重试的最大次数，单位：次
+    avg_delay = 6.0  # 请求数据的间隔时间均值，单位：秒
     record_data = False  # 是否保存作品数据至文件
     image_format = "WEBP"  # 图文作品文件下载格式，支持：AUTO、PNG、WEBP、JPEG、HEIC
     folder_mode = False  # 是否将每个作品的文件储存至单独的文件夹
     image_download = True  # 图文、图集作品文件下载开关
     video_download = True  # 视频作品文件下载开关
+    album_download_mode = "images"  # 图集作品下载形式：images（图片）或 video（视频）
+    cover_download = False  # 作品封面下载开关
     live_download = False  # 图文动图文件下载开关
     download_record = True  # 是否记录下载成功的作品 ID
     language = "zh_CN"  # 设置程序提示语言
@@ -325,11 +375,14 @@ async def example():
         timeout=timeout,
         chunk=chunk,
         max_retry=max_retry,
+        avg_delay=avg_delay,
         record_data=record_data,
         image_format=image_format,
         folder_mode=folder_mode,
         image_download=image_download,
         video_download=video_download,
+        album_download_mode=album_download_mode,
+        cover_download=cover_download,
         live_download=live_download,
         download_record=download_record,
         language=language,
@@ -353,13 +406,19 @@ async def example():
             )
         )
 </pre>
+</details>
 <h1>📋 读取剪贴板</h1>
+<details>
+<summary>读取剪贴板平台说明，适合 Windows 以外的用户（Mac / Linux）（点击展开）</summary>
 <p>项目使用 <code>pyperclip</code> 实现读取剪贴板功能，该模块在不同的系统上会有差异。</p>
 <p>在 Windows 上，不需要额外的模块。</p>
 <p>在 Mac 上，该模块使用 pbcopy 和 pbpaste 命令，这些命令应该随操作系统一起提供。</p>
 <p>在 Linux 上，该模块使用 xclip 或 xsel 命令，这些命令应该随操作系统一起提供。否则，请运行 "sudo apt-get install xclip" 或 "sudo apt-get install xsel"（注意：xsel 似乎并不总是有效）</p>
 <p>在其他 Linux 系统上，你需要安装 qtpy 或 PyQT5 模块。</p>
+</details>
 <h1>⚙️ 配置文件</h1>
+<details>
+<summary>配置文件参数说明，适合需要直接修改程序配置参数的用户（点击展开）</summary>
 <p>项目根目录下的 <code>./Volume/settings.json</code> 文件，首次运行自动生成，可以自定义程序运行参数；如果设置了无效的参数值，程序将会使用参数默认值！</p>
 <p>如果您在程序界面修改配置时无法正常交互，可以直接编辑配置文件；如果您的计算机没有合适的程序编辑 JSON 文件，建议使用 <a href="https://www.toolhelper.cn/JSON/JSONFormat">在线工具</a> 编辑配置文件内容，修改后需要重启软件才能生效。</p>
 <table>
@@ -427,6 +486,12 @@ async def example():
 <td align="center">10</td>
 </tr>
 <tr>
+<td align="center">avg_delay</td>
+<td align="center">float</td>
+<td align="center">请求数据的间隔时间均值，单位：秒；最小值 0.1</td>
+<td align="center">6.0</td>
+</tr>
+<tr>
 <td align="center">chunk</td>
 <td align="center">int</td>
 <td align="center">下载文件时，每次从服务器获取的数据块大小，单位：字节</td>
@@ -461,6 +526,18 @@ async def example():
 <td align="center">bool</td>
 <td align="center">视频作品文件下载开关</td>
 <td align="center">true</td>
+</tr>
+<tr>
+<td align="center">album_download_mode</td>
+<td align="center">str</td>
+<td align="center">图集作品下载形式：<code>images</code> 按图片下载，<code>video</code> 按视频下载</td>
+<td align="center">images</td>
+</tr>
+<tr>
+<td align="center">cover_download</td>
+<td align="center">bool</td>
+<td align="center">作品封面下载开关，适用于视频和图集；封面格式与图文作品文件格式一致</td>
+<td align="center">false</td>
 </tr>
 <tr>
 <td align="center">live_download</td>
@@ -523,9 +600,10 @@ async def example():
 <p>如果 <code>author_archive</code> 参数设置为 <code>true</code>，程序会把每个作者的作品储存至单独的文件夹；当作者的昵称发生变化时，程序会自动更新已下载作品文件名称中的作者昵称部分！</p>
 <p>除此之外，你还可以通过设置 <code>mapping_data</code> 参数为某个作者设置别名；如果对某个作者设置了别名，程序会使用你设置的作者别名去替代作者昵称！</p>
 </div>
+</details>
 <h1 id="cookie">🌐 Cookie</h1>
 <ol>
-<li>打开浏览器（可选无痕模式启动），访问 <code>https://www.xiaohongshu.com/explore</code></li>
+<li>打开浏览器（可选无痕模式启动），访问小红书页面</li>
 <li>登录小红书账号（可跳过）</li>
 <li>按下 <code>F12</code> 打开开发人员工具</li>
 <li>选择 <code>网络</code> 选项卡</li>
@@ -543,7 +621,7 @@ async def example():
 <p>该功能默认开启，如果关闭该功能，XHS-Downloader 会检查文件是否存在，若文件存在则跳过下载！</p>
 <h2>构建可执行文件指南</h2>
 <details>
-<summary><b>构建可执行文件指南（点击展开）</b></summary>
+<summary><b>构建可执行文件指南，适合希望自行构建可执行文件的用户（点击展开）</b></summary>
 
 本指南将引导您通过 Fork 本仓库并执行 GitHub Actions 自动完成基于最新源码的程序构建和打包！
 
@@ -650,6 +728,8 @@ A: 由于权限限制，您无法直接触发主仓库的 Actions。请通过 Fo
 </table>
 <p>如果您愿意，可以考虑提供资助为 <b>XHS-Downloader</b> 提供额外的支持！</p>
 <h1>🌟 贡献指南</h1>
+<details>
+<summary>贡献指南，适合希望为本项目贡献代码的开发者（点击展开）</summary>
 <p><strong>欢迎对本项目做出贡献！为了保持代码库的整洁、高效和易于维护，请仔细阅读以下指南，以确保您的贡献能够顺利被接受和整合。</strong></p>
 <ul>
 <li>在开始开发前，请从 <code>develop</code> 分支拉取最新的代码，以此为基础进行修改；这有助于避免合并冲突并保证您的改动基于最新的项目状态。</li>
@@ -667,13 +747,14 @@ A: 由于权限限制，您无法直接触发主仓库的 Actions。请通过 Fo
 <li><a href="https://www.contributor-covenant.org/zh-cn/version/2/1/code_of_conduct/">贡献者公约</a></li>
 <li><a href="https://opensource.guide/zh-hans/how-to-contribute/">如何为开源做贡献</a></li>
 </ul>
+</details>
 <h1>✉️ 联系作者</h1>
 <ul>
 <li>作者邮箱：yonglelolu@foxmail.com</li>
 <li>作者微信: Downloader_Tools</li>
 <li>微信公众号: Downloader Tools</li>
 <li><b>Discord 社区</b>: <a href="https://discord.com/invite/ZYtmgKud9Y">点击加入社区</a></li>
-<li>QQ 群聊: <a href="https://github.com/JoeanAmier/XHS-Downloader/blob/master/static/QQ%E7%BE%A4%E8%81%8A%E4%BA%8C%E7%BB%B4%E7%A0%81.png">扫码加入群聊</a></li>
+<li>QQ 群聊: <a href="./static/other/QQ群聊二维码.png">扫码加入群聊</a></li>
 </ul>
 <p><b>说明：</b>QQ 群聊仅限于讨论项目使用问题，严禁发布任何广告，严禁讨论任何账号交易、账号流量、流量变现、灰色产业等相关的内容！</p>
 <p>✨ <b>作者的其他开源项目：</b></p>
@@ -682,9 +763,13 @@ A: 由于权限限制，您无法直接触发主仓库的 Actions。请通过 Fo
 <li><b>KS-Downloader（快手、KuaiShou）</b>：<a href="https://github.com/JoeanAmier/KS-Downloader">https://github.com/JoeanAmier/KS-Downloader</a></li>
 </ul>
 <h1>⭐ Star 趋势</h1>
-<p>
-<img alt="Star History Chart" src="https://api.star-history.com/chart?repos=JoeanAmier/XHS-Downloader&type=timeline&legend=bottom-right&sealed_token=ZDTLh76ddaIS6ETR6NSuijagJA79HsTOsW-cTmNd8i7MHejvjsI_D6UaNW2JU-H4gEbmrNOPDssMQpIRvGh8dfn6Gz-QmUnD3BhdMbpcet3YWyisu2sJOq4VGJzyVTf78-JfuKGfbJvH-NEUtu5qQDvypXM9O6kP8i1K27YE9ZoTpYnmKKlHfTMNoDXT" />
-</p>
+<a href="https://www.star-history.com/?repos=joeanamier%2Fxhs-downloader&type=timeline&releases=&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&legend=bottom-right" />
+ </picture>
+</a>
 <h1>⚠️ 免责声明</h1>
 <ol>
 <li>使用者对本项目的使用由使用者自行决定，并自行承担风险。作者对使用者使用本项目所产生的任何损失、责任、或风险概不负责。</li>
@@ -718,7 +803,6 @@ A: 由于权限限制，您无法直接触发主仓库的 Actions。请通过 Fo
 * https://github.com/carpedm20/emoji/
 * https://github.com/asweigart/pyperclip
 * https://github.com/lxml/lxml
-* https://github.com/yaml/pyyaml
 * https://github.com/pallets/click/
 * https://github.com/encode/uvicorn
 * https://github.com/Tinche/aiofiles

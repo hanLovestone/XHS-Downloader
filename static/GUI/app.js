@@ -377,6 +377,17 @@
         refreshQueue();
     });
 
+    document.getElementById("copyTaskLinks").addEventListener("click", () => {
+        void runNativeAction(async () => {
+            const copied = await nativeApi.copy_task_links(currentQueueFilter);
+            if (copied === 0) {
+                showToast(translateText("toast.no_links_to_copy"), "warning");
+                return;
+            }
+            showToast(formatTranslated("toast.links_copied", [copied]));
+        });
+    });
+
     let currentMonitorFilter = "all";
 
     function refreshMonitorQueue() {
@@ -1081,6 +1092,19 @@
         });
     }
 
+    function setAlbumDownloadMode(mode) {
+        document.querySelectorAll("#settingsAlbumDownloadMode [data-mode]").forEach((button) => {
+            const selected = button.dataset.mode === mode;
+            button.classList.toggle("active", selected);
+            button.setAttribute("aria-pressed", String(selected));
+        });
+    }
+
+    document.getElementById("settingsAlbumDownloadMode").addEventListener("click", (event) => {
+        const button = event.target.closest("[data-mode]");
+        if (button) setAlbumDownloadMode(button.dataset.mode);
+    });
+
     function applyNativeSettings(settings) {
         // 首次接收后端配置时填充表单；用户编辑后不再被轮询覆盖。
         if (settingsLoaded) return;
@@ -1089,7 +1113,9 @@
         applyNameFormat(settings.name_format);
         document.getElementById("settingsImageDownload").checked = Boolean(settings.image_download);
         document.getElementById("settingsVideoDownload").checked = Boolean(settings.video_download);
+        setAlbumDownloadMode(settings.album_download_mode);
         document.getElementById("settingsLiveDownload").checked = Boolean(settings.live_download);
+        document.getElementById("settingsCoverDownload").checked = Boolean(settings.cover_download);
         document.getElementById("settingsImageFormat").value = settings.image_format.toLowerCase();
         document.getElementById("settingsVideoPreference").value = settings.video_preference;
         document.getElementById("settingsNoteFormat").value = settings.note_format;
@@ -1103,6 +1129,7 @@
         document.getElementById("settingsProxy").value = settings.proxy || "";
         document.getElementById("settingsTimeout").value = String(settings.timeout);
         document.getElementById("settingsMaxRetry").value = String(settings.max_retry);
+        document.getElementById("settingsAvgDelay").value = String(settings.avg_delay);
         document.getElementById("settingsChunkSize").value = String(settings.chunk);
         document.getElementById("settingsFileDelay").value = String(settings.file_delay ?? 5);
         document.getElementById("settingsNoteInterval").value = String(settings.note_interval ?? 8);
@@ -1142,7 +1169,11 @@
             name_format: nameFormat,
             image_download: document.getElementById("settingsImageDownload").checked,
             video_download: document.getElementById("settingsVideoDownload").checked,
+            album_download_mode: document.querySelector(
+                "#settingsAlbumDownloadMode button[aria-pressed='true']"
+            ).dataset.mode,
             live_download: document.getElementById("settingsLiveDownload").checked,
+            cover_download: document.getElementById("settingsCoverDownload").checked,
             image_format: document.getElementById("settingsImageFormat").value,
             video_preference: document.getElementById("settingsVideoPreference").value,
             note_format: document.getElementById("settingsNoteFormat").value,
@@ -1156,6 +1187,7 @@
             proxy: document.getElementById("settingsProxy").value.trim() || null,
             timeout: Number(document.getElementById("settingsTimeout").value || 10),
             max_retry: Number(document.getElementById("settingsMaxRetry").value || 5),
+            avg_delay: Number(document.getElementById("settingsAvgDelay").value) || 6,
             chunk: chunkSize,
             file_delay: Math.max(0, Number(document.getElementById("settingsFileDelay").value || 0)),
             note_interval: Math.max(0, Number(document.getElementById("settingsNoteInterval").value || 0)),
@@ -1386,7 +1418,6 @@
                     const result = await nativeApi.check_update();
                     if (result.status !== "ok") {
                         setUpdateResult(result.message, "warning");
-                        showToast(translateText("update.failed"), "warning");
                         return;
                     }
                     const updateAvailable = ["update_available", "stable_available", "development_current"].includes(
@@ -1394,11 +1425,9 @@
                     const tone = updateAvailable ? "warning" : "success";
                     const title = result.title;
                     setUpdateResult(`${title}: ${result.message}`, tone);
-                    showToast(title, tone);
                 } catch (error) {
                     const message = error?.message || String(error);
                     setUpdateResult(`${translateText("update.failed")}: ${message}`, "error");
-                    showToast(translateText("update.failed"), "warning");
                 } finally {
                     setUpdateChecking(false);
                 }

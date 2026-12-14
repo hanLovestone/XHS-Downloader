@@ -2,7 +2,9 @@
 <img src="static/XHS-Downloader.png" alt="XHS-Downloader" height="256" width="256"><br>
 <h1>XHS-Downloader</h1>
 <p><a href="README.md">简体中文</a> | English</p>
-<a href="https://trendshift.io/repositories/5435" target="_blank"><img src="https://trendshift.io/api/badge/repositories/5435" alt="JoeanAmier%2FXHS-Downloader | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+<a href="https://www.star-history.com/joeanamier/xhs-downloader">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=rank" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=JoeanAmier/XHS-Downloader&type=trending" /></picture>
+ </a>
 <br>
 <img alt="GitHub" src="https://img.shields.io/github/license/JoeanAmier/XHS-Downloader?style=flat-square">
 <img alt="GitHub forks" src="https://img.shields.io/github/forks/JoeanAmier/XHS-Downloader?style=flat-square&color=55efc4">
@@ -13,7 +15,7 @@
 <img alt="Static Badge" src="https://img.shields.io/badge/Python-≥3.12-b8e994?style=flat-square&logo=python&labelColor=3dc1d3">
 <img alt="Static Badge" src="https://img.shields.io/badge/UserScript-ffec3d?style=flat-square&logo=tampermonkey&logoColor=%2300485B">
 <img src="https://img.shields.io/badge/Sourcery-enabled-884898?style=flat-square&color=1890ff" alt="">
-<img alt="Static Badge" src="https://img.shields.io/badge/Docker-badc58?style=flat-square&logo=docker">
+<img alt="Docker Pulls" src="https://img.shields.io/docker/pulls/joeanamier/xhs-downloader?style=flat-square&color=badc58">
 <img alt="GitHub all releases" src="https://img.shields.io/github/downloads/JoeanAmier/XHS-Downloader/total?style=flat-square&color=ffdd59">
 <br>
 <p>🔥 <b>XiaoHongShu (RedNote) link extraction / content collection tool!</b></p>
@@ -21,11 +23,12 @@
 <hr>
 <h1>📑 Project Features</h1>
 <details>
-<summary>Program Features and User Script Features (Click to Expand)</summary>
+<summary>Program Features and User Script Features, quickly understand project capabilities (Click to Expand)</summary>
 <ul><b>Program Features</b>
 <li>✅ Collect RedNote notes information</li>
 <li>✅ Extract RedNote notes download addresses</li>
 <li>✅ Download RedNote notes files</li>
+<li>✅ Download cover files of video notes</li>
 <li>✅ Download RedNote livePhoto files</li>
 <li>✅ Automatically skip already downloaded notes files</li>
 <li>✅ notes file integrity handling mechanism</li>
@@ -39,6 +42,7 @@
 <li>✅ Customizable file name format</li>
 <li>✅ Support API call functionality</li>
 <li>✅ Support MCP call functionality</li>
+<li>✅ Support authentication for API, MCP, and userscripts</li>
 <li>✅ Support file breakpoint resume download</li>
 <li>✅ Intelligent recognition of notes file types</li>
 <li>✅ Supports author alias configuration</li>
@@ -57,22 +61,23 @@
 </details>
 <h1>📸 Program Screenshots</h1>
 <p><a href="https://www.bilibili.com/video/BV1Rv8z62Ebx/">Watch Demo on Bilibili</a>；<a href="https://youtu.be/1WBKuLlOeNw">Watch Demo on YouTube</a></p>
+<p><b>GUI Interface Screenshot</b></p>
 <img src="static/screenshot/程序运行截图EN1.png" alt="">
 <hr>
+<p><b>TUI Interface Screenshot</b> (mode command: <code>python .\main.py TUI</code>)</p>
 <img src="static/screenshot/程序运行截图EN2.png" alt="">
-<hr>
-<img src="static/screenshot/程序运行截图EN3.png" alt="">
 <h1>🔗 Supported Links</h1>
 <ul>
 <li><code>https://www.xiaohongshu.com/explore/NoteID?xsec_token=XXX</code></li>
 <li><code>https://www.xiaohongshu.com/discovery/item/NoteID?xsec_token=XXX</code></li>
+<li><code>https://www.rednote.com/discovery/item/NoteID?xsec_token=XXX</code></li>
 <li><code>https://www.xiaohongshu.com/user/profile/AuthorID/NoteID?xsec_token=XXX</code></li>
+<li><code>https://www.rednote.com/user/profile/AuthorID/NoteID?xsec_token=XXX</code></li>
 <li><code>https://xhslink.com/ShareCode</code></li>
+<li><code>https://xhslink.cn/ShareCode</code></li>
 <br/>
 <p><b>Supports entering multiple notes links at once, separated by spaces; the program will automatically extract valid links without additional processing!</b></p>
 </ul>
-<h1>🪟 About the Terminal</h1>
-<p>⭐ It is recommended to use the <a href="https://learn.microsoft.com/en-us/windows/terminal/install">Windows Terminal</a> (default terminal for Windows 11) to run the program for the best display effect!</p>
 <h1>🥣 Usage</h1>
 <p>If you only need to download notes files, it is recommended to choose <b>Program Run</b>; if you have other needs, it is recommended to choose <b>Source Code Run</b>!</p>
 <p>⚠️ Cookies are optional. If issues occur, please try configuring or updating them and retry!</p>
@@ -125,9 +130,14 @@
 </ol>
 <p>When running the project via Docker, the <b>command line call mode</b> is not supported. The <b>clipboard reading</b> and <b>clipboard monitoring</b> functions are unavailable, but pasting content notes fine. Please provide feedback if other features are not functioning properly!</p>
 <h1>🛠 Command Line Mode</h1>
-<p>The project supports command line mode. If you want to download specific images from a text and image notes, you can use this mode to set the image sequence number you want to download!</p>
+<details>
+<summary>Command Line Mode description, suitable for users who prefer terminal operations or need scripted calls (click to expand)</summary>
+<p>The project supports command line mode, allowing you to download note files directly via command line parameters, and you can also set the image sequence number to download!</p>
 <p><strong>Note:</strong> When the <code>--index</code> parameter is not set, multiple notes links can be passed in. All links must be enclosed in quotation marks and separated by spaces. When the <code>--index</code> parameter is set, multiple notes links are not supported. Even if multiple links are passed in, the program will only process the first link!</p>
 <p>The <code>bool</code> type parameters support setting with <code>true</code>, <code>false</code>, <code>1</code>, <code>0</code>, <code>yes</code>, <code>no</code>, <code>on</code> or <code>off</code> (case insensitive).</p>
+<h2 id="auth-token">Generate Authentication Token</h2>
+<pre>python .\main.py token</pre>
+<p>With <code>uv</code>, you can run <code>uv run main.py token</code> to obtain the authentication token.</p>
 <h2>Read Browser Cookies</h2>
 <p>This feature is no longer available. Please refer to the <a href="#cookie">Obtain Cookie</a> tutorial!</p>
 <p><del>You can use the command line to <b>read cookies from browser and write them to the configuration file!</b></del></p>
@@ -137,11 +147,18 @@
 <img src="static/screenshot/命令行模式截图EN1.png" alt="">
 <hr>
 <img src="static/screenshot/命令行模式截图EN2.png" alt="">
+</details>
 <h1>🖥 Server Mode</h1>
 <p>Server modes include API mode and MCP mode!</p>
+<h2>Authentication Token</h2>
+<p>API and MCP modes print the authentication token to the terminal when they start.</p>
+<p>The token is valid indefinitely by default. Do not expose it publicly. The token is bound to the current project's <code>Volume/auth_secret.key</code> file. To rotate the token, delete this file; the program will create a new key the next time it starts or generates a token, and the old token will become invalid.</p>
 <h2>API Mode</h2>
+<details>
+<summary>API Mode description, suitable for developers who need to call the API to retrieve note data or download files (click to expand)</summary>
 <p><b>Start:</b> Run the command: <code>python .\main.py api</code></p>
 <p><b>Stop:</b> Press <code>Ctrl</code> + <code>C</code> to stop the server</p>
+<p>When calling a business API, the request must include <code>Authorization: Bearer &lt;token&gt;</code> in the request header. Requests without a token or with an invalid token return <code>403</code>. In the <code>/docs</code> page, click <code>Authorize</code> in the upper-right corner and enter the token to test the API.</p>
 <p>Open <code>http://127.0.0.1:5556/docs</code> or <code>http://127.0.0.1:5556/redoc</code>; you will see automatically generated interactive API documentation!</p>
 <p><b>Request endpoint:</b>
 <code>/xhs/detail</code></p>
@@ -213,21 +230,36 @@ async def example_api():
         ],
         "proxy": "http://127.0.0.1:10808",
     }
-    response = post(server, json=data, timeout=10)
+    token = "Authentication token printed when API mode starts"
+    headers = {"Authorization": f"Bearer {token}"}
+    response = post(server, json=data, headers=headers, timeout=10)
     print(response.json())
 </pre>
+</details>
 <h2>MCP Mode</h2>
+<details>
+<summary>MCP Mode description, suitable for developers who need to run MCP services to integrate with AI assistants and other tools (click to expand)</summary>
+<p>MCP mode is optional; when running from source, install the extra <code>fastmcp</code> library. Reference command: <code>pip install "fastmcp&gt;=4.2.7"</code> or <code>uv sync --no-dev --extra mcp</code></p>
 <p><b>Start:</b> Run the command: <code>python .\main.py mcp</code></p>
 <p><b>Stop:</b> Press <code>Ctrl</code> + <code>C</code> to stop the server</p>
+<p>When calling the MCP HTTP endpoint, clients must include <code>Authorization: Bearer &lt;token&gt;</code> in the request header. Requests without a token or with an invalid token are rejected.</p>
 <h3>MCP Configuration Example</h3>
 
 [//]: # (<h4>STDIO</h4>)
 <h4>Streamable HTTP</h4>
-<p><b>MCP URL:</b><code>http://127.0.0.1:5556/mcp/</code></p>
+<p><b>MCP URL:</b><code>http://127.0.0.1:5556/mcp</code></p>
+<pre>{
+  "mcpServers": {
+    "XHS-Downloader": {
+      "url": "http://127.0.0.1:5556/mcp",
+      "headers": {
+        "Authorization": "Bearer &lt;authentication token&gt;"
+      }
+    }
+  }
+}</pre>
 <img src="static/screenshot/MCP配置示例.png" alt="MCP Configuration Example">
 <h3>MCP Invocation Example</h3>
-<details>
-<summary>MCP Function and Call Example (Click to Expand)</summary>
 <h4><strong>Retrieve RedNote Notes Information</strong></h4>
 <img src="static/screenshot/MCP获取数据.png" alt="MCP Data Retrieval">
 <hr>
@@ -248,7 +280,7 @@ async def example_api():
 </ul>
 <h1 id="user-scripts">🕹 User Script</h1>
 <p>If your browser has the <a href="https://www.tampermonkey.net/">Tampermonkey</a> extension installed, you can use the userscript to try the project's features!</p>
-<p>Userscript links (right-click to copy the link): <a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/master/static/XHS-Downloader.js">master branch</a>, <a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/develop/static/XHS-Downloader.js">develop branch</a></p>
+<p>Userscript links (right-click to copy the link): <a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/master/static/XHS-Downloader.js">master branch</a>, <a href="https://raw.githubusercontent.com/JoeanAmier/XHS-Downloader/refs/heads/develop/static/XHS-Downloader.js">develop branch</a>, <a href="https://cdn.jsdelivr.net/gh/JoeanAmier/XHS-Downloader@master/static/XHS-Downloader.js">master branch (jsDelivr)</a>, <a href="https://cdn.jsdelivr.net/gh/JoeanAmier/XHS-Downloader@develop/static/XHS-Downloader.js">develop branch (jsDelivr)</a></p>
 <img src="static/screenshot/脚本安装教程.png" alt="">
 <hr>
 <details>
@@ -265,27 +297,42 @@ async def example_api():
 <p><b>Modify user script language</b></p>
 <img src="static/screenshot/脚本切换语言.png" alt="切换语言">
 <h2>🌐 Connect to Server</h2>
+<details>
+<summary>Server connection instructions, suitable for users who need to push download tasks from the userscript to the main program (click to expand)</summary>
 <p>⭐ This project supports interaction with the main program through a browser userscript, enabling one-click push of download tasks.</p>
 <ul><b>Function Description:</b>
 <li>In the project program's configuration file, you need to set the <code>script_server</code> parameter to <code>true</code></li>
 <li>Keep the project program running in the background, where it will act as a server to receive commands from the userscript (TUI, MCP, and API modes are all supported)</li>
+<li>Enter the authentication token in the userscript settings when configuring it for the first time or after rotating the token; see the <a href="#auth-token">CLI section's instructions for generating an authentication token</a></li>
 <li>When you visit a post page in your browser, click the <code>Push Download Task</code> option in the userscript menu</li>
 <li>The userscript will send the download task to the project program, which will handle and download the files</li>
 </ul>
+<p>⭐ For a complete illustrated guide to pushing download tasks from the userscript to the program, see <a href="static/UserScript-Linked-Download-Tutorial.md">User Script and Program Linked Download Tutorial (Chinese)</a> or <a href="https://mp.weixin.qq.com/s/XOnT1P4AWxZn9rBHsRQFdA">WeChat article</a>!</p>
+<h3 id="chrome-device-access-permission">Chrome device access permission</h3>
+<p>The steps below use Chrome as an example. Permission names and settings may differ in other browsers.</p>
+<p>When the userscript connects to the program, Chrome may request permission to access other apps and services on this device. Select <b>Allow</b> when prompted.</p>
+<img src="static/screenshot/浏览器权限提示.png" alt="Chrome prompt asking to access other apps and services on this device">
+<hr>
+<p>The browser remembers permission choices, and the userscript cannot force the prompt to reappear. If no prompt appears or access was previously blocked, update the permission as follows:</p>
+<ol>
+<li>Open the RedNote page, click the site icon to the left of the address bar, then click <b>Site settings</b>.<br>
+<img src="static/screenshot/网站权限设置.png" alt="Site settings entry in the Chrome address bar menu"></li>
+<li>Find <b>Apps on device</b> and set it to <b>Allow</b>.<br>
+<img src="static/screenshot/浏览器网站设置.png" alt="Apps on device permission in Chrome Site settings"></li>
+<li>Return to the RedNote page and reload it.</li>
+</ol>
+</details>
 <h2>📜 Script Instructions</h2>
 <ul>
 <li>When downloading notes from RedNote, the script requires time to process the files. Please wait for a moment and do not click the download button multiple times.</li>
-<li>When extracting links for posts, collects, likes, and board from an account, the script can automatically scroll the page until all notes are loaded.</li>
-<li>When extracting recommended notes links, search notes, and user links, the script can automatically scroll a specified number of times to load more content. The default number of page scrolls is 50.</li>
-<li>The automatic scrolling page function is turned off by default; Users can freely open and modify the number of times the page is scrolled, and the modification will take effect immediately.</li>
-<li>If the automatic page scroll feature is not enabled, users need to manually scroll the page to load more content before performing other actions.</li>
 <li>Support packaging and downloading of work files; This feature is enabled by default, and notes from multiple files will be downloaded in compressed file format</li>
 <li>When pushing download tasks to the server, the file format, name rules, etc. settings will be based on the server configuration file settings</li>
 <li>Using global proxy tools may cause script download failures. If there are issues, please try disabling the proxy tool. If necessary, contact the author for feedback.</li>
 <li>XHS-Downloader userscript only implements the data collection functionality for visible content and does not include any paid or cracked features.</li>
 </ul>
-<p><strong>The automatic page scroll feature has been refactored and is turned off by default! Enabling this feature may be detected as automated behavior by RedNote, potentially resulting in account risk control or banning.</strong></p>
 <h1>💻 Secondary Development</h1>
+<details>
+<summary>Secondary development code example, suitable for developers who build on this project (click to expand)</summary>
 <p>If you have other needs, you can perform code calls or modifications based on the comments in <code>example.py</code>!</p>
 <pre>
 async def example():
@@ -297,17 +344,20 @@ async def example():
     folder_name = "Download"  # Folder name for storing note files (auto-created), default: Download
     name_format = "作品标题 作品描述"
     impersonate = "chrome146"  # Browser Impersonate Targets
-    cookie = ""  # Xiaohongshu web Cookie
+    cookie = ""  # RedNote web Cookie
     proxy = None  # Network proxy
     proxy_download = False  # Whether to use the network proxy from the proxy parameter when downloading files
     timeout = 5  # Request timeout limit, unit: seconds
     chunk = 1024 * 1024 * 10  # Data chunk size fetched from server per download, unit: bytes
     max_retry = 2  # Maximum retry count on request failure, unit: retries
+    avg_delay = 6.0  # Average delay between data requests, unit: seconds
     record_data = False  # Whether to save note data to file
     image_format = "WEBP"  # Image note download format, supports: AUTO, PNG, WEBP, JPEG, HEIC
     folder_mode = False  # Whether to store each note's files in a separate folder
     image_download = True  # Image/album note download switch
     video_download = True  # Video note download switch
+    album_download_mode = "images"  # Album note download format: images or video
+    cover_download = False  # Note cover download switch
     live_download = False  # Image GIF file download switch
     download_record = True  # Whether to record successfully downloaded note IDs
     language = "zh_CN"  # Set program prompt language
@@ -328,11 +378,14 @@ async def example():
         timeout=timeout,
         chunk=chunk,
         max_retry=max_retry,
+        avg_delay=avg_delay,
         record_data=record_data,
         image_format=image_format,
         folder_mode=folder_mode,
         image_download=image_download,
         video_download=video_download,
+        album_download_mode=album_download_mode,
+        cover_download=cover_download,
         live_download=live_download,
         download_record=download_record,
         language=language,
@@ -356,13 +409,19 @@ async def example():
             )
         )
 </pre>
+</details>
 <h1>📋 Read Clipboard</h1>
+<details>
+<summary>Clipboard reading platform notes, suitable for users outside Windows (Mac / Linux) (click to expand)</summary>
 <p>The project uses <code>pyperclip</code> to implement clipboard reading functionality, which varies across different systems.</p>
 <p>On Windows, no additional modules are needed.</p>
 <p>On Mac, this module makes use of the pbcopy and pbpaste commands, which should come with the os.</p>
 <p>On Linux, this module makes use of the xclip or xsel commands, which should come with the os. Otherwise run "sudo apt-get install xclip" or "sudo apt-get install xsel" (Note: xsel does not always seem to work.)</p>
 <p>Otherwise on Linux, you will need the qtpy or PyQT5 modules installed.</p>
+</details>
 <h1>⚙️ Configuration File</h1>
+<details>
+<summary>Configuration file parameters, suitable for users who need to directly modify program configuration parameters (click to expand)</summary>
 <p>The <code>./Volume/settings.json</code> file in the project's root directory is automatically generated on the first run. You can use it to customize the program's operating parameters. If an invalid parameter value is set, the program will revert to its default value.</p>
 <p>If you are unable to modify settings through the program's interface, you can edit this configuration file directly. If your computer lacks a suitable program for editing JSON files, we recommend using an <a href="https://www.toolhelper.cn/JSON/JSONFormat">online tool</a>. Remember to restart the software after making changes for them to take effect.</p>
 <table>
@@ -430,6 +489,12 @@ async def example():
 <td align="center">10</td>
 </tr>
 <tr>
+<td align="center">avg_delay</td>
+<td align="center">float</td>
+<td align="center">Average delay between data requests, in seconds; minimum value 0.1</td>
+<td align="center">6.0</td>
+</tr>
+<tr>
 <td align="center">chunk</td>
 <td align="center">int</td>
 <td align="center">Size of data chunk to fetch from the server each time when downloading files, in bytes</td>
@@ -464,6 +529,18 @@ async def example():
 <td align="center">bool</td>
 <td align="center">Switch for downloading video notes files</td>
 <td align="center">true</td>
+</tr>
+<tr>
+<td align="center">album_download_mode</td>
+<td align="center">str</td>
+<td align="center">Album note download format: <code>images</code> or <code>video</code></td>
+<td align="center">images</td>
+</tr>
+<tr>
+<td align="center">cover_download</td>
+<td align="center">bool</td>
+<td align="center">Note cover download switch for video and album notes; the cover format is the same as the image_format parameter</td>
+<td align="center">false</td>
 </tr>
 <tr>
 <td align="center">live_download</td>
@@ -545,9 +622,10 @@ async def example():
 <p>When <code>author_archive</code> is set to <code>true</code>, the program will store each author's notes in dedicated folders. If an author's nickname changes, the program automatically updates the nickname portion in existing downloaded filenames!</p>
 <p>Additionally, you can configure author aliases through the <code>mapping_data</code> parameter. When an alias is set, the program will use your custom alias instead of the original nickname in filenames!</p>
 </div>
+</details>
 <h1 id="cookie">🌐 Cookie</h1>
 <ol>
-<li>Open the browser (optional: start in incognito mode) and visit <code>https://www.xiaohongshu.com/explore</code></li>
+<li>Open the browser (optional: start in incognito mode) and visit a RedNote page</li>
 <li>Log in to your RedNote account (can be skipped)</li>
 <li>Press <code>F12</code> to open the developer tools</li>
 <li>Select the <code>Network</code> tab</li>
@@ -565,7 +643,7 @@ async def example():
 <p>This feature is enabled by default. If it is turned off, XHS-Downloader will check if the file exists. If the file exists, it will skip the download!</p>
 <h2>Build of Executable File Guide</h2>
 <details>
-<summary>Build of Executable File Guide (Click to Expand)</summary>
+<summary>Build of Executable File Guide, suitable for users who wish to build executable files on their own (Click to Expand)</summary>
 
 This guide will walk you through forking this repository and executing GitHub Actions to automatically build and package
 the program based on the latest source code!
@@ -678,6 +756,8 @@ repository to execute the build process
 </table>
 <p>If you are willing, you may consider making a donation to provide additional support for <b>XHS-Downloader</b>!</p>
 <h1>🌟 Contribution Guidelines</h1>
+<details>
+<summary>Contribution Guidelines, suitable for developers who wish to contribute code to this project (click to expand)</summary>
 <p><strong>Welcome to contributing to this project! To keep the codebase clean, efficient, and easy to maintain, please read the following guidelines carefully to ensure that your contributions can be accepted and integrated smoothly.</strong></p>
 <ul>
 <li>Before starting development, please pull the latest code from the <code>develop</code> branch as the basis for your modifications; this helps avoid merge conflicts and ensures your changes are based on the latest state of the project.</li>
@@ -694,6 +774,7 @@ repository to execute the build process
 <li><a href="https://www.contributor-covenant.org/version/2/1/code_of_conduct/">Contributor Covenant</a></li>
 <li><a href="https://opensource.guide/how-to-contribute/">How to Contribute to Open Source</a></li>
 </ul>
+</details>
 <h1>✉️ Contact the Author</h1>
 <ul>
 <li>Author's Email：yonglelolu@foxmail.com</li>
@@ -706,9 +787,13 @@ repository to execute the build process
 <li><b>KS-Downloader（快手、KuaiShou）</b>：<a href="https://github.com/JoeanAmier/KS-Downloader">https://github.com/JoeanAmier/KS-Downloader</a></li>
 </ul>
 <h1>⭐ Star History</h1>
-<p>
-<img alt="Star History Chart" src="https://api.star-history.com/chart?repos=JoeanAmier/XHS-Downloader&type=timeline&legend=bottom-right&sealed_token=ZDTLh76ddaIS6ETR6NSuijagJA79HsTOsW-cTmNd8i7MHejvjsI_D6UaNW2JU-H4gEbmrNOPDssMQpIRvGh8dfn6Gz-QmUnD3BhdMbpcet3YWyisu2sJOq4VGJzyVTf78-JfuKGfbJvH-NEUtu5qQDvypXM9O6kP8i1K27YE9ZoTpYnmKKlHfTMNoDXT" />
-</p>
+<a href="https://www.star-history.com/?repos=joeanamier%2Fxhs-downloader&type=timeline&releases=&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=joeanamier/xhs-downloader&type=timeline&legend=bottom-right" />
+ </picture>
+</a>
 <h1>⚠️ Disclaimer</h1>
 <ol>
 <li>The user's use of this project is entirely at their own discretion and responsibility. The author assumes no liability for any losses, claims, or risks arising from the user's use of this project.</li>
@@ -738,7 +823,6 @@ repository to execute the build process
 * https://github.com/carpedm20/emoji/
 * https://github.com/asweigart/pyperclip
 * https://github.com/lxml/lxml
-* https://github.com/yaml/pyyaml
 * https://github.com/pallets/click/
 * https://github.com/encode/uvicorn
 * https://github.com/Tinche/aiofiles
