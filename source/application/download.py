@@ -1,4 +1,4 @@
-from asyncio import Semaphore, gather
+from asyncio import Semaphore, TimeoutError, gather, sleep, wait_for
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -13,6 +13,7 @@ from ..module import (
     FILE_SIGNATURES,
     FILE_SIGNATURES_LENGTH,
     MAX_WORKERS,
+    get_logger,
     logging,
     # sleep_time,
 )
@@ -29,7 +30,9 @@ __all__ = ["Download"]
 
 class Download:
     SEMAPHORE = Semaphore(MAX_WORKERS)
-    WRITE_BUFFER_SIZE = 1024 * 1024 * 100
+    WRITE_BUFFER_SIZE = 1024 * 1024 * 4  # 4 MB，降低内存占用
+    CHUNK_TIMEOUT = 30  # 单个数据块读取超时秒数，超过则判定卡死并中断
+    CONNECT_TIMEOUT = 30  # 建立连接/获取响应头超时秒数，防止连接阶段永久挂起
     CONTENT_TYPE_MAP = {
         "image/png": "png",
         "image/jpeg": "jpeg",
@@ -68,6 +71,8 @@ class Download:
         self.live_download = manager.live_download
         self.author_archive = manager.author_archive
         self.write_mtime = manager.write_mtime
+        # 每个文件下载完成后的间隔(秒)，来自程序设置，用于降低风控风险。
+        self.file_delay = manager.file_delay
 
     async def run(
         self,
@@ -208,13 +213,16 @@ class Download:
         progress: Callable[[dict], None] | None,
         task_id: str | None,
     ):
+        self.manager.logger.debug(f"[下载] 等待信号量 | {name}")
         async with self.SEMAPHORE:
+            self.manager.logger.info(f"[下载开始] {name} | URL: {url[:80]}")
             headers = self.headers.copy()
             temp = self.temp.joinpath(f"{name}.{format_}")
             completed = self.__update_headers_range(
                 headers,
                 temp,
             )
+            self.manager.logger.debug(f"[下载] 断点续传起始位置: {completed} bytes | {name}")
 
             def report(state: str, total: int | None = None) -> None:
                 if progress:
@@ -229,11 +237,26 @@ class Download:
                     )
 
             try:
-                async with self.client.stream(
+                self.manager.logger.debug(f"[下载] 发起HTTP请求 | {name}")
+                # 手动管理 stream 上下文，以便对连接建立阶段加超时保护
+                stream_cm = self.client.stream(
                     "GET",
                     url,
                     headers=headers,
-                ) as response:
+                )
+                try:
+                    response = await wait_for(
+                        stream_cm.__aenter__(),
+                        timeout=self.CONNECT_TIMEOUT,
+                    )
+                except TimeoutError:
+                    raise CacheError(
+                        _("文件 {0} 连接卡死，{1} 秒无响应，中断重试").format(
+                            temp.name, self.CONNECT_TIMEOUT
+                        ),
+                    )
+                try:
+                    self.manager.logger.debug(f"[下载] 收到响应 状态码:{response.status_code} | {name}")
                     # await sleep_time()
                     if response.status_code == 416:
                         raise CacheError(
@@ -248,18 +271,46 @@ class Download:
                     # )
                     content_length = int(response.headers.get("content-length", 0) or 0)
                     total = completed + content_length if content_length else None
+                    self.manager.logger.info(f"[下载] 文件大小: {content_length} bytes | {name}")
                     report("downloading", total)
                     buffer = bytearray()
+                    chunk_count = 0
                     async with open(temp, "ab") as f:
-                        async for chunk in response.aiter_content(self.chunk):
+                        chunk_iter = response.aiter_content(self.chunk)
+                        while True:
+                            # 对每个数据块读取加超时，防止服务器不返回数据导致永久卡死
+                            try:
+                                chunk = await wait_for(
+                                    chunk_iter.__anext__(),
+                                    timeout=self.CHUNK_TIMEOUT,
+                                )
+                            except StopAsyncIteration:
+                                break
+                            except TimeoutError:
+                                raise CacheError(
+                                    _("文件 {0} 下载卡死，{1} 秒无数据，中断重试").format(
+                                        temp.name, self.CHUNK_TIMEOUT
+                                    ),
+                                )
                             buffer.extend(chunk)
+                            chunk_count += 1
                             if len(buffer) >= self.WRITE_BUFFER_SIZE:
                                 await f.write(bytes(buffer))
                                 buffer.clear()
                             completed += len(chunk)
+                            # 每100个chunk记录一次进度
+                            if chunk_count % 100 == 0:
+                                self.manager.logger.debug(f"[下载进度] {name} | {completed}/{total or '?'} bytes")
                             report("downloading", total)
                         if buffer:
                             await f.write(bytes(buffer))
+                finally:
+                    # 无论成功还是异常，都关闭 stream 连接，释放信号量槽位
+                    try:
+                        await stream_cm.__aexit__(None, None, None)
+                    except Exception:
+                        pass
+                self.manager.logger.debug(f"[下载] HTTP流结束，开始处理文件 | {name}")
                 real = await self.__suffix_with_file(
                     temp,
                     path,
@@ -275,6 +326,12 @@ class Download:
                 )
                 report("completed", total)
                 logging(self.print, _("文件 {0} 下载成功").format(real.name))
+                self.manager.logger.info(f"[下载成功] {real.name} | 大小: {completed} bytes | URL: {url[:80]}")
+                # 下载后延迟，避免触发风控；间隔可在程序设置中配置，并叠加 1~3 秒随机抖动。
+                if self.file_delay > 0:
+                    delay = self.manager.jittered_delay(self.file_delay)
+                    self.manager.logger.debug(f"[下载] 延迟 {delay:.1f} 秒 | {name}")
+                    await sleep(delay)
                 return True
             except RequestException as error:
                 report("failed")
@@ -285,6 +342,7 @@ class Download:
                     ),
                     ERROR,
                 )
+                self.manager.logger.error(f"[下载失败] {name} | URL: {url[:80]} | 错误: {repr(error)}")
                 return False
             except CacheError as error:
                 report("failed")
@@ -294,6 +352,7 @@ class Download:
                     str(error),
                     ERROR,
                 )
+                self.manager.logger.error(f"[缓存异常] {name} | URL: {url[:80]} | 错误: {str(error)}")
                 return False
 
     @staticmethod

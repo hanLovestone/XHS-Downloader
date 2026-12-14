@@ -565,6 +565,18 @@ msgstr "Clear finished tasks"
 msgid "打开下载文件夹"
 msgstr "Open download folder"
 
+msgid "暂停队列"
+msgstr "Pause queue"
+
+msgid "恢复队列"
+msgstr "Resume queue"
+
+msgid "已暂停任务队列，正在下载的作品完成后才会停止"
+msgstr "Queue paused; in-progress downloads will stop only after they finish"
+
+msgid "已恢复任务队列"
+msgstr "Queue resumed"
+
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\GUI\ui_strings.py:59
 msgid "待处理"
 msgstr "Pending"
@@ -844,6 +856,9 @@ msgstr ""
 msgid "Cookie"
 msgstr "Cookie"
 
+msgid "可填入多个 Cookie，每行一个，下载时将随机选用；单个失败会自动切换另一个"
+msgstr "Enter one or more Cookies, one per line; a random one is used per request and failures auto-switch to another"
+
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\GUI\ui_strings.py:136
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\TUI\setting.py:84
 msgid "不使用代理"
@@ -878,6 +893,18 @@ msgid "每次从下载响应中读取并写入临时文件的数据量"
 msgstr ""
 "Amount of data read from download response and written to temporary file "
 "each time"
+
+msgid "单个文件下载间隔"
+msgstr "Per-file download interval"
+
+msgid "每个文件下载完成后等待的时长，用于降低风控风险"
+msgstr "Wait time after each file finishes downloading, to reduce risk-control risk"
+
+msgid "单个作品处理间隔"
+msgstr "Per-note processing interval"
+
+msgid "每个作品处理完成后等待的时长，用于降低风控风险"
+msgstr "Wait time after each note finishes processing, to reduce risk-control risk"
 
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\GUI\ui_strings.py:145
 #: C:\Users\You\PycharmProjects\XHS-Downloader\source\TUI\setting.py:186

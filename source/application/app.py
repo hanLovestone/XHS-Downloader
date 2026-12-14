@@ -53,6 +53,7 @@ from ..module import (
     NoteGenerator,
     # sleep_time,
     ScriptServer,
+    get_logger,
     logging,
 )
 from ..translation import _, switch_language
@@ -145,6 +146,8 @@ class XHS:
         timeout=10,
         chunk=1024 * 1024,
         max_retry=5,
+        file_delay=5,
+        note_interval=8,
         record_data=False,
         image_format="JPEG",
         image_download=True,
@@ -178,6 +181,8 @@ class XHS:
             proxy_download,
             timeout,
             max_retry,
+            file_delay,
+            note_interval,
             record_data,
             image_format,
             image_download,
@@ -315,8 +320,9 @@ class XHS:
             return []
         statistics = new_statistics(len(urls))
         self.logging(_("共 {0} 个小红书作品待处理...").format(statistics.all))
-        result = [
-            await self.__deal_extract(
+        result = []
+        for idx, i in enumerate(urls):
+            r = await self.__deal_extract(
                 i,
                 download,
                 index,
@@ -326,8 +332,16 @@ class XHS:
                 progress_callback=progress_callback,
                 task_id=task_id,
             )
-            for i in urls
-        ]
+            result.append(r)
+            # 下载模式下不需要保留结果数据，及时释放内存
+            if download:
+                result[-1] = None
+            # 每个作品处理完后延迟，避免触发风控；间隔可在程序设置中配置，并叠加 1~3 秒随机抖动。
+            if download and idx < len(urls) - 1:
+                delay = self.manager.jittered_delay(self.manager.note_interval)
+                if delay > 0:
+                    self.manager.logger.debug(f"[作品间隔] 延迟 {delay:.1f} 秒 ({idx+1}/{len(urls)})")
+                    await sleep(delay)
         self.show_statistics(
             statistics,
         )
@@ -437,6 +451,7 @@ class XHS:
         proxy: str | None = None,
     ) -> Namespace | dict:
         self.logging(_("开始处理作品：{0}").format(id_))
+        self.manager.logger.info(f"[开始] 处理作品 {id_} | URL: {url}")
         html = await self.html.request_url(
             url,
             cookie=cookie,
@@ -445,8 +460,10 @@ class XHS:
         namespace = self.__generate_data_object(html)
         if not namespace:
             self.logging(_("{0} 获取数据失败").format(id_), ERROR)
+            self.manager.logger.error(f"[失败] 作品 {id_} 获取数据失败 | URL: {url}")
             count.fail += 1
             return {}
+        self.manager.logger.info(f"[成功] 作品 {id_} 获取数据成功")
         return namespace
 
     async def _check_existing_record(
